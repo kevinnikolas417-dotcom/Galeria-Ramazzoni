@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1125" role="img" aria-label="Imagem provisória: Conjunto estilo linho">
+  <rect width="900" height="1125" fill="#efe9de"/>
+  <rect x="36" y="36" width="828" height="1053" fill="none" stroke="#c8a45d" stroke-width="2" stroke-opacity="0.65"/>
+  <g fill="none" stroke="#231e1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.72">
+    <path d="M360 235 L420 265 L450 325 L480 265 L540 235 L595 390 L548 408 L525 325 L525 515 L375 515 L375 325 L352 408 L305 390 Z"/>
+    <path d="M380 545 L520 545 L548 845 L468 845 L450 645 L432 845 L352 845 Z"/>
+  </g>
+  <rect x="170" y="900" width="560" height="44" rx="4" fill="#171412"/>
+  <text x="450" y="928" text-anchor="middle" fill="#e6d3a7" font-family="system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2.5">ASSET PROVISÓRIO — FOTO OFICIAL PENDENTE</text>
+  <text x="450" y="990" text-anchor="middle" fill="#231e1a" font-family="Georgia, serif" font-size="30" letter-spacing="2">ESTAÇÃO 03 · CONJUNTO ESTILO LINHO</text>
+  <text x="450" y="1028" text-anchor="middle" fill="#6b5e51" font-family="system-ui, sans-serif" font-size="16" letter-spacing="1.5">RAMAZZONI — THE GALLERY</text>
+</svg>
