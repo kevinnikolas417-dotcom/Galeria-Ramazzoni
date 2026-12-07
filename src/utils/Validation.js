@@ -24,7 +24,7 @@ export function isNonNegativeInteger(value, max = 100_000_000) {
 }
 
 export function validateExternalUrl(rawUrl, extraApprovedDomains = []) {
-  if (!isNonEmptyString(rawUrl, 512)) {
+  if (!isNonEmptyString(rawUrl, 2048)) {
     return { valid: false, url: null, reason: 'URL vazia ou fora do limite.' };
   }
 

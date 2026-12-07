@@ -17,8 +17,9 @@ Executados via `node --test tests/unit/commercial-and-quality.test.js`:
 | `Formatters` (`BRL` e códigos de estação) | Aprovado | Formatação `pt-BR` (`R$ 249,90`) e rótulos acessíveis da sacola |
 | `BagStore` (persistência, soma em centavos e recuperação de corrupção) | Aprovado | Recuperação limpa e sem erro diante de JSON truncado (`{corrupted-json`) e itens adulterados (`HACK`) no `localStorage` |
 | `QualityManager` (perfil inicial conservador e histerese temporal) | Aprovado | Inicia em `balanced`, aguarda janela de estabilidade (`>= 3600 ms`) antes de promover para `high` e aplica cooldown antes de rebaixar |
+| `Formatters.buildWhatsAppCheckoutUrl` (finalização via WhatsApp) | Aprovado | Gera mensagem exata com `[Produto]`, `[Tamanho]` e `[Cor]`, codificada e validada por HTTPS allowlist (`wa.me`) |
 
-**Resumo unitário:** `6/6` testes aprovados (`0` falhas).
+**Resumo unitário:** `7/7` testes aprovados (`0` falhas).
 
 ---
 
@@ -57,6 +58,17 @@ Testes executados contra o build de produção servido localmente pelo `vite pre
 
 ### 3.3 Modo Sem WebGL / Catálogo Editorial Acessível (`/?nowebgl=1`)
 - Navegação para `http://127.0.0.1:4173/?nowebgl=1` ativou automaticamente o `FallbackCatalog` (`"CATÁLOGO EDITORIAL ACESSÍVEL · RAMAZZONI"`), exibindo mensagem explicativa, vista arquitetônica vetorial dos arcos, todas as `5` exposições (`01` a `05`) com seletores completos de cor/tamanho, seção institucional da Estação `06` e preservação integral da sacola (`"Sacola 2"`).
+
+### 3.4 Finalização de Compra via WhatsApp Oficial (`https://wa.me/5516994299448`)
+- Com a sacola vazia (`0` itens), o botão `"Finalizar compra"` renderiza desabilitado (`disabled`).
+- Com item adicionado (*Moletom Gola*, `M`, `Preto Ônix`), o botão `"Finalizar compra"` renderiza como link `<a>` validado com `target="_blank"`, `rel="noopener noreferrer"` e `href` apontando para `https://wa.me/5516994299448?text=...` contendo exatamente o texto decodificado:
+  ```text
+  Olá vim pelo site e finalizei minha compra, estou enviando as informações do meu pedido para confirmação:
+
+  - Moletom Gola
+  - M
+  - Preto Ônix
+  ```
 
 ---
 

@@ -14,8 +14,9 @@ export const BRAND_INFO = Object.freeze({
   shortName: 'RAMAZZONI',
   slogan: 'Muito mais que roupas.',
   crestImage: '/brand/ramazzoni-crest.svg',
+  whatsappCheckoutUrl: 'https://wa.me/5516994299448',
   demonstrativeNotice:
-    'Experiência demonstrativa de pré-lançamento. A sacola não representa reserva de estoque nem pedido confirmado.',
+    'Selecione suas peças e finalize para enviar os itens ao WhatsApp oficial da Ramazzoni para confirmação do pedido.',
 });
 
 export const STATIONS = Object.freeze([

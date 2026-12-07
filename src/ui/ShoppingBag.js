@@ -1,5 +1,5 @@
 import { BRAND_INFO } from '../data/products.js';
-import { formatCentsToBRL } from '../utils/Formatters.js';
+import { buildWhatsAppCheckoutUrl, formatCentsToBRL } from '../utils/Formatters.js';
 
 export class ShoppingBag {
   constructor({
@@ -210,10 +210,36 @@ export class ShoppingBag {
     subtotalRow.append(subtotalLabel, subtotalValue);
     footer.appendChild(subtotalRow);
 
+    const checkoutData = buildWhatsAppCheckoutUrl(
+      snapshot.items,
+      BRAND_INFO.whatsappCheckoutUrl
+    );
+
+    if (checkoutData.valid && checkoutData.url) {
+      const checkoutLink = document.createElement('a');
+      checkoutLink.href = checkoutData.url;
+      checkoutLink.target = '_blank';
+      checkoutLink.rel = 'noopener noreferrer';
+      checkoutLink.className = 'btn btn-gold bag-checkout-btn';
+      checkoutLink.textContent = 'Finalizar compra';
+      checkoutLink.setAttribute(
+        'aria-label',
+        'Finalizar compra e enviar pedido para confirmação no WhatsApp da Ramazzoni'
+      );
+      footer.appendChild(checkoutLink);
+    } else {
+      const disabledBtn = document.createElement('button');
+      disabledBtn.type = 'button';
+      disabledBtn.className = 'btn btn-gold bag-checkout-btn';
+      disabledBtn.disabled = true;
+      disabledBtn.textContent = 'Finalizar compra';
+      footer.appendChild(disabledBtn);
+    }
+
     const checkoutNote = document.createElement('p');
     checkoutNote.className = 'product-card-price-note';
     checkoutNote.textContent =
-      'Checkout online desativado nesta etapa MVP. Nenhuma cobrança ou pedido real é gerado.';
+      'Ao finalizar, você será direcionado ao WhatsApp oficial para confirmação do pedido (nenhuma cobrança automática é realizada no site).';
     footer.appendChild(checkoutNote);
 
     dialog.append(header, body, footer);

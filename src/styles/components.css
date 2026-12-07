@@ -705,6 +705,17 @@
   color: var(--color-gold-bright);
 }
 
+.bag-checkout-btn {
+  width: 100%;
+  margin-bottom: 10px;
+  text-decoration: none;
+}
+
+.bag-checkout-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* Catálogo Editorial Alternativo (FallbackCatalog) */
 .catalog-container {
   max-width: 1240px;

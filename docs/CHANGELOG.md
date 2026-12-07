@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.1.1] - 2026-12-07
+
+### Adicionado
+- Botão **"Finalizar compra"** na Sacola (`src/ui/ShoppingBag.js`) com redirecionamento seguro (`https://wa.me/5516994299448`, validado por `validateExternalUrl` e `rel="noopener noreferrer"`) preenchendo automaticamente a mensagem padronizada com `[Produto]`, `[Tamanho]` e `[Cor]`.
+- Teste unitário dedicado em `tests/unit/commercial-and-quality.test.js` validando o texto exato da mensagem e a codificação da URL do WhatsApp (`7/7` testes aprovados).
+
 ## [0.1.0] - 2026-12-07 (MVP Local — Não Publicado)
 
 ### Adicionado
