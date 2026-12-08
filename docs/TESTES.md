@@ -126,3 +126,7 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 - Cobertura: papéis em todas as rotas, validação de estação/cor, produto não publicado não aparece na loja, não rebaixar a si mesmo, bloqueio derruba sessão aberta, auditoria registra e pagina, ataques diretos com token de editor aal2 negados.
 - **Não validado no navegador** (decisão de economia): as telas de Estações, Usuários e Auditoria foram só compiladas (build) e revisadas; falta conferência visual/mobile (Fase 8).
 - **Limitações:** sem criação/convite de usuários; sem recuperação de senha/MFA; auditoria mostra ids curtos dos atores (não e-mail); estações fixas em 5.
+
+## Fase 8 — Homologação local
+
+Ver `docs/HOMOLOGACAO.md` (resultados, falhas encontradas e corrigidas, limites e o que não foi verificado).

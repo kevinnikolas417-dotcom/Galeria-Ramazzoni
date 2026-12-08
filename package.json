@@ -20,7 +20,11 @@
     "build:storefront": "npm run build --workspace=@ramazzoni/storefront",
     "build:admin": "npm run build --workspace=@ramazzoni/admin",
     "preview": "npm run preview --workspace=@ramazzoni/storefront",
-    "test": "npm run test:unit --workspace=@ramazzoni/storefront"
+    "test": "npm run test:unit --workspace=@ramazzoni/storefront",
+    "test:api": "npm run test --workspace=@ramazzoni/admin-api",
+    "test:db": "supabase test db",
+    "test:all": "npm run test && npm run test:api",
+    "backup": "node scripts/backup.mjs backup"
   },
   "devDependencies": {
     "supabase": "3.5.0",

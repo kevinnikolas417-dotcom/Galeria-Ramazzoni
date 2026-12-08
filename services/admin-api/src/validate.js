@@ -76,10 +76,10 @@ export const patterns = { SLUG_RE, SKU_RE, SWATCH_RE };
 export function parseBody(body, spec, { required = [], atLeastOne = false } = {}) {
   const bad = [];
   const out = {};
-  for (const k of Object.keys(body)) if (!(k in spec)) bad.push(k);
-  for (const k of required) if (!(k in body)) bad.push(k);
+  for (const k of Object.keys(body)) if (!Object.hasOwn(spec, k)) bad.push(k);
+  for (const k of required) if (!Object.hasOwn(body, k)) bad.push(k);
   for (const [k, fn] of Object.entries(spec)) {
-    if (!(k in body)) continue;
+    if (!Object.hasOwn(body, k)) continue;
     try {
       out[k] = fn(body[k]);
     } catch {

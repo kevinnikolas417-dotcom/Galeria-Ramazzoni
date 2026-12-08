@@ -41,3 +41,6 @@ coverage/
 *.key
 supabase/.temp/
 supabase/.branches/
+
+# Backups locais (contêm dados reais)
+backups/

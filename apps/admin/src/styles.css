@@ -43,3 +43,5 @@ input[type="file"] { padding: .5rem; min-height: 44px; }
 .problems { margin: .5rem 0 0; padding-left: 1.25rem; color: var(--danger, #8a1f1f); }
 .problems:empty { display: none; }
 [hidden] { display: none !important; }
+.items li { flex-wrap: wrap; gap: .5rem; }
+.items li > span { min-width: 0; overflow-wrap: anywhere; flex: 1 1 14rem; }

@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.10.0] - 2026-12-08
+
+### Fase 8 — testes, segurança, mobile, desempenho e backup
+- **Corrigido (segurança):** `parseBody` tratava `__proto__`/`constructor` como campos válidos; agora só aceita chaves próprias.
+- **Corrigido (interface):** lista de Usuários estourava a largura em 375 px; navegação ausente no detalhe do produto.
+- Adicionado: `hardening.test.js` (6 testes de entradas hostis), `scripts/backup.mjs` + `npm run backup` (backup/verify/restore com hash e transação única), `e2e-backup.mjs`, `perf-local.mjs`, scripts `test:api`, `test:db`, `test:all`, `docs/HOMOLOGACAO.md`.
+- Totais: loja 16, BFF 77, pgTAP 187, e2e 21+37+34+49+27+13.
+
 ## [0.9.0] - 2026-12-08
 
 ### Adicionado (Fase 7 — estações, usuários e auditoria)
