@@ -1,0 +1,60 @@
+# RAMAZZONI — THE GALLERY — Supabase LOCAL (desenvolvimento).
+# ATENÇÃO: escrito sem Docker disponível; NÃO VALIDADO contra o Supabase CLI.
+# Ao instalar o CLI, compare com o `config.toml` gerado por `npx supabase init`
+# (nomes de chaves podem variar entre versões) e ajuste este arquivo.
+# Nenhum segredo aqui: este arquivo é versionado.
+
+project_id = "ramazzoni-the-gallery"
+
+[api]
+enabled = true
+port = 54321
+# Somente o schema public é exposto pela Data API. O schema "private" NUNCA entra aqui.
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+# Caixa de e-mail local (convites/recuperação em desenvolvimento).
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5174"
+additional_redirect_urls = ["http://127.0.0.1:5174"]
+jwt_expiry = 900
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# Cadastro público DESABILITADO: acesso somente por convite de administrador.
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 12
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = true
+
+[auth.mfa]
+max_enrolled_factors = 5
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

@@ -74,3 +74,10 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 1. **Observação visual na foto piloto `03.jpg` (`exposicao`):** Na inspeção em zoom da foto original `Fotos/Moletom Gola/03.jpg`, a micrografia da etiqueta na barra exibe `"RAMAEPONI"` (enquanto `01.jpeg` e `04.jpg` exibem `"RAMAZZONI"`). Em respeito à regra de não alterar pixels das fotos originais automaticamente, o arquivo foi mantido fiel ao enviado e recomenda-se validar/corrigir a etiqueta na arte mestre antes da publicação comercial.
 2. **Estações `02`, `03` e `04` e Ficha Comercial:** Permanecem sinalizadas com indicação explícita de fotografia oficial pendente e valores/medidas demonstrativos até o envio das fotos `3:4` e tabela oficial da empresa.
 3. **Validação em Aparelhos Físicos:** Executar rodada final em smartphones físicos iOS (Safari) e Android (Chrome) antes da abertura pública.
+
+## Fase 2 — Banco, RLS e Storage (Supabase) — NÃO EXECUTADO
+
+- **Situação:** Docker Desktop e WSL 2 ausentes na máquina de desenvolvimento em 08/12/2026; `supabase start` e `supabase test db` não foram executados.
+- **Verificado:** somente a sintaxe das migrações, do seed e dos testes (parser do PostgreSQL), incluindo os corpos PL/pgSQL.
+- **Não verificado:** aplicação das migrações, comportamento de RLS/grants, RPCs, Storage e as 49 asserções de `supabase/tests/access_control.test.sql`.
+- **Critério de avanço (ADMIN_SECURITY §13, Fase 2):** testes SQL de acesso passando. Pendente.

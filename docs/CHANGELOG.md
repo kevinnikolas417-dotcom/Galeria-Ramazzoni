@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.4.0-draft] - 2026-12-08
+
+### Adicionado (Fase 2 — Admin & Security) — NÃO VALIDADO
+- `supabase/`: `config.toml`, 5 migrações (schema, helpers de acesso, RLS/grants, RPCs, Storage), `seed.sql` fictício e testes pgTAP.
+- Escrito sem Docker; apenas a sintaxe SQL foi verificada. Nenhuma migração foi aplicada e nenhum teste foi executado. Ver `supabase/README.md`.
+
 ## [0.3.0] - 2026-12-08
 
 ### Alterado (Fase 1 — Admin & Security)
