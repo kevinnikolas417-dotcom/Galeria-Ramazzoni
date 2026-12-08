@@ -29,3 +29,14 @@ code { display: block; word-break: break-all; padding: .5rem; background: var(--
 textarea, select { width: 100%; padding: .5rem .75rem; border: 1px solid var(--ink); border-radius: 0; font: inherit; background: #fff; }
 textarea:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 select { min-height: 44px; }
+.photos { display: grid; gap: 1rem; margin-top: 1rem; }
+.photo { display: flex; gap: 1rem; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 1rem; }
+.photo-body { flex: 1 1 auto; min-width: 0; }
+.photo-body input { margin-bottom: .5rem; }
+.thumb { width: 120px; height: 160px; object-fit: contain; background: var(--paper); border: 1px solid var(--line); flex: none; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.row button { margin-top: .5rem; min-width: 44px; }
+.badge { display: inline-block; font-size: .75rem; padding: .1rem .5rem; border: 1px solid var(--line); margin-bottom: .5rem; }
+.badge.ok { border-color: var(--gold); color: var(--gold); }
+input[type="file"] { padding: .5rem; min-height: 44px; }
+@media (max-width: 30rem) { .photo { flex-direction: column; } }

@@ -37,7 +37,7 @@ function normalizeTokens(body) {
   };
 }
 
-export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl = fetch }) {
+export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, storageTimeoutMs = 30_000, fetchImpl = fetch }) {
   async function call(path, { method = 'GET', token, body, headers: extra } = {}) {
     let res;
     try {
@@ -70,7 +70,43 @@ export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl
     return data;
   }
 
+  // Storage com o token do USUÁRIO (políticas de bucket + aal2 valem no banco). Binário, sem upsert.
+  async function storage(path, { method = 'GET', token, body, contentType } = {}) {
+    let res;
+    try {
+      res = await fetchImpl(`${supabaseUrl}/storage/v1/${path}`, {
+        method,
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${token ?? publishableKey}`,
+          ...(contentType ? { 'Content-Type': contentType, 'x-upsert': 'false' } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(storageTimeoutMs),
+      });
+    } catch {
+      throw new UpstreamError(0, 'network');
+    }
+    if (!res.ok) {
+      let code = null;
+      try { code = (await res.json())?.error ?? null; } catch { /* corpo não-JSON */ }
+      throw new UpstreamError(res.status, typeof code === 'string' ? code : null);
+    }
+    return { buffer: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get('content-type') ?? 'application/octet-stream' };
+  }
+  const objectPath = (p) => p.split('/').map(encodeURIComponent).join('/');
+
   return {
+    async storageUpload(accessToken, bucket, path, bytes, contentType) {
+      await storage(`object/${bucket}/${objectPath(path)}`, { method: 'POST', token: accessToken, body: bytes, contentType });
+    },
+    // token null = leitura pública (bucket público).
+    async storageDownload(accessToken, bucket, path) {
+      return storage(accessToken ? `object/authenticated/${bucket}/${objectPath(path)}` : `object/public/${bucket}/${objectPath(path)}`, { token: accessToken ?? undefined });
+    },
+    async storageRemove(accessToken, bucket, paths) {
+      await storage(`object/${bucket}`, { method: 'DELETE', token: accessToken, body: JSON.stringify({ prefixes: paths }), contentType: 'application/json' });
+    },
     async signInWithPassword(email, password) {
       return normalizeTokens(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
     },

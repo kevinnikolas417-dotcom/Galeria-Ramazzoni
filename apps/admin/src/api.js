@@ -23,3 +23,17 @@ export async function api(method, path, body) {
   }
   return { status: res.status, ok: res.ok, data, retryAfter: res.headers.get('Retry-After') };
 }
+
+// Envio de arquivo (imagem) como corpo binário; metadados vão na query string.
+export async function apiUpload(path, file) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    body: file,
+  });
+  let data = null;
+  try { data = await res.json(); } catch { data = null; }
+  return { status: res.status, ok: res.ok, data, retryAfter: res.headers.get('Retry-After') };
+}

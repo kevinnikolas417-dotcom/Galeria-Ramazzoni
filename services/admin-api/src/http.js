@@ -76,6 +76,26 @@ export async function readJsonBody(req) {
   }
 }
 
+// Corpo binário (upload de imagem) com teto de bytes aplicado durante a leitura, não só pelo cabeçalho.
+export async function readRawBody(req, maxBytes) {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > maxBytes) throw new HttpError(413, 'payload_too_large');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw new HttpError(413, 'payload_too_large');
+    chunks.push(chunk);
+  }
+  if (size === 0) throw new HttpError(400, 'empty_body');
+  return Buffer.concat(chunks);
+}
+
+export function sendRaw(res, status, buffer, contentType) {
+  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': contentType, 'Content-Length': buffer.length });
+  res.end(buffer);
+}
+
 export function send(res, status, body, extraHeaders = {}) {
   const payload = body === undefined ? '' : JSON.stringify(body);
   res.writeHead(status, {

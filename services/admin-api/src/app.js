@@ -6,6 +6,7 @@ import { SessionStore, randomToken } from './sessions.js';
 import { RateLimiter } from './ratelimit.js';
 import { shortHash } from './log.js';
 import { registerCatalogRoutes } from './catalog.js';
+import { registerMediaRoutes } from './media.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const EMAIL_MAX = 254;
@@ -297,6 +298,7 @@ export function createApp({ config, gotrue, log, now = Date.now, sessions, limit
   });
 
   registerCatalogRoutes({ route, gotrue, ok, log });
+  registerMediaRoutes({ route, gotrue, ok, log, rl, config });
 
   // ------------------------------------------------------------------ despacho
   return async function handle(req, res) {
@@ -330,6 +332,7 @@ export function createApp({ config, gotrue, log, now = Date.now, sessions, limit
       }
 
       const out = await def.handler({ req, res, body, id, session, profile, params, query: new URL(req.url ?? '/', 'http://x').searchParams });
+      if (out.handled) return; // resposta binária já enviada pelo handler
       send(res, out.status, out.body, out.headers);
     } catch (e) {
       if (e instanceof HttpError) {

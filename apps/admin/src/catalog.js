@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { mediaSection } from './media.js';
 import { MESSAGES, el, messageFor } from './ui.js';
 
 // Catálogo (Fase 4): lista, rascunho, variantes e — somente para administrador — preço, disponibilidade e
@@ -88,6 +89,7 @@ export function showCatalog({ role, onLogout, onSessionLost }) {
     if (!variants.length) nodes.push(el('p', { class: 'muted', text: 'Sem variantes.' }));
     for (const v of variants) nodes.push(variantCard(v, error, reload));
     nodes.push(variantForm(id, error, reload));
+    nodes.push(mediaSection({ productId: id, colors: [...new Set(variants.map((v) => v.colorId))], isAdmin, guard, error }));
     frame(...nodes);
   }
 

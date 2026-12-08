@@ -26,6 +26,8 @@ export async function startMockUpstream(clock) {
     profiles: new Map(), // userId -> { role, active }
     refreshTokens: new Map(), // refresh -> { userId, aal }
     calls: [],
+    storage: new Map(), // 'bucket/caminho' -> { buf, mime }
+    storageLog: [],
     rest: [], // chamadas à Data API/RPC (exceto user_roles)
     restReply: () => ({ status: 200, data: [] }),
     expiresInSec: 900,
@@ -53,7 +55,9 @@ export async function startMockUpstream(clock) {
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
-    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
+    const rawBody = Buffer.concat(chunks);
+    const isJson = String(req.headers['content-type'] ?? '').includes('json');
+    const body = rawBody.length && isJson ? JSON.parse(rawBody.toString()) : {};
     const url = new URL(req.url, 'http://x');
     state.calls.push(`${req.method} ${url.pathname}${url.searchParams.get('grant_type') ? `?${url.searchParams.get('grant_type')}` : ''}`);
     const json = (status, data) => {
@@ -97,6 +101,37 @@ export async function startMockUpstream(clock) {
       if (wanted !== userId) return json(200, []); // RLS: só a própria linha
       const p = state.profiles.get(wanted);
       return json(200, p ? [p] : []);
+    }
+    if (url.pathname.startsWith('/storage/v1/object/')) {
+      const rel = url.pathname.replace('/storage/v1/object/', '');
+      const profile = state.profiles.get(userId);
+      const isStaff = !!profile?.active;
+      state.storageLog.push(`${req.method} ${rel}`);
+      if (req.method === 'POST') {
+        const [bucket, ...rest] = rel.split('/');
+        const path = rest.map(decodeURIComponent).join('/');
+        if (!isStaff) return json(403, { error: 'Unauthorized' });
+        if (bucket === 'media-public' && profile.role !== 'admin') return json(403, { error: 'Unauthorized' });
+        if (bucket !== 'media-private' && bucket !== 'media-public') return json(404, { error: 'Bucket not found' });
+        if (state.storage.has(`${bucket}/${path}`)) return json(409, { error: 'Duplicate' });
+        state.storage.set(`${bucket}/${path}`, { buf: rawBody, mime: req.headers['content-type'] });
+        return json(200, { Key: `${bucket}/${path}` });
+      }
+      if (req.method === 'GET') {
+        let key;
+        if (rel.startsWith('public/')) key = rel.slice('public/'.length).split('/').map(decodeURIComponent).join('/');
+        else if (rel.startsWith('authenticated/')) { if (!isStaff) return json(403, { error: 'Unauthorized' }); key = rel.slice('authenticated/'.length).split('/').map(decodeURIComponent).join('/'); }
+        const f = key && state.storage.get(key);
+        if (!f) return json(404, { error: 'not_found' });
+        res.writeHead(200, { 'Content-Type': f.mime });
+        return res.end(f.buf);
+      }
+      if (req.method === 'DELETE') {
+        const bucket = rel;
+        if (!isStaff || (bucket === 'media-public' && profile.role !== 'admin')) return json(403, { error: 'Unauthorized' });
+        for (const p of body.prefixes ?? []) state.storage.delete(`${bucket}/${p}`);
+        return json(200, []);
+      }
     }
     if (url.pathname.startsWith('/rest/v1/')) {
       const entry = { method: req.method, path: url.pathname.replace('/rest/v1/', '') + url.search, body, prefer: req.headers.prefer, sub: userId };

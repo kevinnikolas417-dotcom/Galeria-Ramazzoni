@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.7.0] - 2026-12-08
+
+### Adicionado (Fase 5 — upload, processamento, ordenação e publicação de mídias)
+- Migração `20261208000008_media_pipeline.sql`: coluna `product_images.derivatives`, RPCs `publish_image` e `unpublish_image` (somente administrador + MFA; gravam `approved`, `public_path` e `derivatives` numa transação) e políticas de Storage para o administrador gravar/remover derivados no bucket público (sem UPDATE; cada publicação usa pasta nova). Nenhuma chave de serviço no BFF: tudo usa o token do próprio usuário.
+- `services/admin-api/src/image.js` e `media.js`: upload binário (até 15 MB) com checagem de assinatura **e decodificação completa**, limite de pixels, mínimo 480 px no menor lado, orientação EXIF aplicada, rejeição de SVG/HTML/GIF/animados/truncados; original + miniatura 240 + prévia 768 no bucket **privado**; aprovação gera WebP 240/480/768/1200/1800 (sem ampliar, sem corte, sRGB, sem EXIF/GPS/ICC) + JPEG 768 de contingência; despublicar e republicar removem os arquivos antigos; compensação se a RPC falhar. Visualização protegida pelo BFF (`/api/admin/images/:id/file`), sem URL de Storage no navegador.
+- Rotas: `GET/POST /api/admin/products/:id/images`, `PUT .../images/order`, `PATCH /api/admin/images/:id`, `GET .../file`, e (administrador) `POST .../approve` e `.../unapprove`.
+- `apps/admin`: seção "Fotos" com envio, miniaturas, texto alternativo, ordem e aprovar/despublicar (só administrador).
+- Dependência nova: `sharp` 0.35.6 (fixada; só no `services/admin-api`; 0 vulnerabilidades no `npm audit`).
+- Testes: 18 unitários novos (total 60), 26 asserções pgTAP novas (total 156) e `tests/e2e-media.mjs` com 34 verificações no Supabase local, incluindo ataques diretos ao Storage com token de editor.
+- A projeção pública (`public_catalog`) ainda não inclui `derivatives`: entra na Fase 6, junto da integração do catálogo.
+
 ## [0.6.0] - 2026-12-08
 
 ### Adicionado (Fase 4 — catálogo: rascunhos, variantes, preço, estoque e medidas)

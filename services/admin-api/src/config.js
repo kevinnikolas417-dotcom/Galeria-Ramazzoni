@@ -60,6 +60,8 @@ export function loadConfig(env = process.env) {
       loginPerAccount: integer(env, 'ADMIN_RL_LOGIN_ACCOUNT', 5),
       mfaPerSession: integer(env, 'ADMIN_RL_MFA_SESSION', 5),
       mfaPerUser: integer(env, 'ADMIN_RL_MFA_USER', 10),
+      uploadPerUser: integer(env, 'ADMIN_RL_UPLOAD_USER', 60),
+      publishPerUser: integer(env, 'ADMIN_RL_PUBLISH_USER', 60),
     }),
   });
 }
