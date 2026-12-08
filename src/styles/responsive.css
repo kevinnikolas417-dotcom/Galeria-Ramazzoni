@@ -1,0 +1,128 @@
+/* Ajustes Mobile com BottomSheet ativo para não sobrepor trilho e controles */
+@media (max-width: 959px) {
+  .station-overlay.has-mobile-sheet {
+    padding-bottom: calc(96px + var(--safe-bottom));
+  }
+
+  .brand-slogan {
+    display: none;
+  }
+
+  .editorial-panel {
+    max-width: 100%;
+    padding: 16px;
+  }
+}
+
+/* Telas Mobile Compactas (320px a 410px, incluindo barra de rolagem desktop) */
+@media (max-width: 410px) {
+  .site-header {
+    padding-left: calc(8px + var(--safe-left));
+    padding-right: calc(8px + var(--safe-right));
+  }
+
+  .brand-button {
+    gap: 6px;
+    padding: 4px;
+  }
+
+  .brand-crest-sm {
+    width: 32px;
+    height: 24px;
+  }
+
+  .brand-name {
+    font-size: 0.8rem;
+    letter-spacing: 0.09em;
+  }
+
+  .mode-toggle-btn {
+    padding: 6px 8px;
+    font-size: 0.72rem;
+  }
+
+  .bag-trigger-btn {
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+
+  .rail-btn {
+    min-width: 40px;
+    padding: 0 5px;
+    font-size: 0.72rem;
+  }
+}
+
+/* Mobile Paisagem (altura reduzida) */
+@media (max-height: 540px) and (max-width: 959px) {
+  .editorial-panel {
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+    padding: 12px 14px;
+  }
+
+  .editorial-description {
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+
+  .station-rail {
+    transform: scale(0.94);
+  }
+}
+
+/* Tablet Largo e Desktop (>= 960px) */
+@media (min-width: 960px) {
+  .header-nav {
+    display: flex;
+  }
+
+  .mobile-sheet-root {
+    display: none !important;
+  }
+
+  .station-overlay {
+    padding: calc(var(--header-height) + 20px) 32px 24px 32px;
+  }
+
+  .desktop-card-root {
+    display: block;
+    position: fixed;
+    top: 50%;
+    right: 36px;
+    transform: translateY(-50%);
+    z-index: 180;
+  }
+
+  .desktop-card-root.is-docked-left {
+    right: auto;
+    left: 96px;
+  }
+
+  .station-rail {
+    position: fixed;
+    left: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    padding: 8px 6px;
+    margin: 0;
+  }
+
+  .quick-controls {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+
+  .editorial-panel {
+    margin-left: 84px;
+  }
+
+  .modal-panel {
+    max-width: 520px;
+  }
+}

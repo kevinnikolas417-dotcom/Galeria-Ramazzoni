@@ -1,0 +1,37 @@
+# Changelog — RAMAZZONI — THE GALLERY
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
+
+## [0.2.1] - 2026-12-08
+
+### Melhorado
+- Transição editorial suave entre fotografias em `ProductMedia.js`, `ProductLightbox.js`, `ProductDetails.js` e `product-experience.css`: atualização in-place sem recriar o DOM do painel, pré-decodificação GPU (`img.decode()`), pré-aquecimento das fotos adjacentes e crossfade direcional suave (`420 ms` com `cubic-bezier(0.22, 1, 0.36, 1)`), respeitando `prefers-reduced-motion`.
+
+## [0.2.0] - 2026-12-08
+
+### Adicionado
+- Documentos oficiais complementares `docs/GUIA_FOTOGRAFICO.md` e `docs/PRODUCT_EXPERIENCE.md`, além de atualização das diretrizes permanentes em `AGENTS.md` e `README.md`.
+- Pipeline fotográfico local para a **Estação Piloto 01 — Moletom Gola** com 8 fotografias reais (`exposicao`, `modelo-frente`, `lifestyle`, `costas`, `angulo-45`, `macro-tecido`, `detalhe-gola` e `detalhe-aberto`), gerando derivados responsivos sRGB em `WebP` + fallback `JPEG` sem metadados EXIF em `public/products/moletom-gola/preto/` e estrutura privada `references/fotografia/`.
+- Módulo editorial integrado **RAMAZZONI — PRODUCT EXPERIENCE** (`src/ui/ProductDetails.js`, `src/ui/product/{ProductMedia,ProductLightbox,VariantSelector,ProductInformation,SizeGuide}.js`, `src/state/ProductSelection.js` e `src/styles/product-experience.css`):
+  - Paleta editorial `#F1EDE5` / `#191817` / `#B58A3A`, layout desktop ~65/35 e Mobile First tela inteira com carrossel touch, `<picture>`/`srcset`, Lightbox sob demanda, tabela de medidas e accordions acessíveis.
+  - Transição cinematográfica de câmera, suspensão total do render loop WebGL com painel aberto, fundo inerte (`inert`), focus trap, hierarquia da tecla `Escape` (fecha Lightbox antes do painel) e restauração exata de pose e foco ao fechar.
+- Padronização dos quadros 3D em proporção `3:4` com fundo `#F1EDE5`, resolução adaptativa desacoplada do painel HTML e troca dinâmica de textura por variante de cor (`Exhibitions.js` e `AssetLoader.js`).
+- Suíte de testes unitários expandida em `tests/unit/product-experience.test.js`.
+
+## [0.1.1] - 2026-12-07
+
+### Adicionado
+- Botão **"Finalizar compra"** na Sacola (`src/ui/ShoppingBag.js`) com redirecionamento seguro (`https://wa.me/5516994299448`, validado por `validateExternalUrl` e `rel="noopener noreferrer"`) preenchendo automaticamente a mensagem padronizada com `[Produto]`, `[Tamanho]` e `[Cor]`.
+- Teste unitário dedicado em `tests/unit/commercial-and-quality.test.js` validando o texto exato da mensagem e a codificação da URL do WhatsApp (`7/7` testes aprovados).
+
+## [0.1.0] - 2026-12-07 (MVP Local — Não Publicado)
+
+### Adicionado
+- Governança e especificação oficial em `AGENTS.md` e `docs/ESPECIFICACAO.md`.
+- Fundação Vite (`8.4.1`), Three.js (`0.187.0`) e GSAP (`3.15.1`) com versões exatas fixadas e `0` vulnerabilidades no `npm audit`.
+- Ambiente arquitetônico 3D em tempo real (`src/core/`, `src/gallery/`): corredor contemporâneo de 8 arcos sequenciais com iluminação indireta quente, paredes texturizadas, piso escuro com reflexos discretos, bancos em madeira escura e couro, spotlights e 7 estações (`00` a `06`).
+- Fidelidade cromática comercial para fotografias de produto no espaço 3D (`SRGBColorSpace` + `toneMapped: false` + ajuste automático de proporção natural sem distorção), integrando as fotos reais disponibilizadas (*Moletom Gola* e *Moletom 3 Zíper*) e sinalizando explicitamente os assets/valores provisórios pendentes.
+- Experiência Mobile First dedicada (`MobileCamera` vertical centralizada, `BottomSheet` recolhível, controles rápidos táteis `>= 44x44 px`, `StationRail`, `svh`/`dvh`, `safe-area-inset`) e perfil Desktop (`DesktopCamera` panorâmica + `ProductCard` lateral oposto à peça).
+- Motor de qualidade adaptativa (`FPSMonitor`, `QualityManager` com histerese nos 4 perfis `Econômica`, `Equilibrada`, `Alta` e `Ultra`, `AdaptiveResolution`, `AssetLoader` progressivo e suspensão automática de renderização em cena estática ou aba oculta).
+- Camada comercial segura e desacoplada (`BagStore` em centavos BRL com recuperação de `localStorage` corrompido, `ProductDetails`, `ShoppingBag`, `FallbackCatalog` acessível sem WebGL, suporte a teclado/`Escape`/`aria-live` e renderização DOM sem `innerHTML`).
+- Suíte de testes unitários (`tests/unit/commercial-and-quality.test.js`) e documentação técnica (`README.md`, `docs/SECURITY.md`, `docs/DEPLOY.md`, `docs/TESTES.md`).

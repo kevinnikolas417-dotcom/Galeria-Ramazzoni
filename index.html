@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="RAMAZZONI — THE GALLERY. Muito mais que roupas. Experiência imersiva 3D e catálogo autoral de moda contemporânea."
+    />
+    <meta name="theme-color" content="#0b0908" />
+    <title>RAMAZZONI — THE GALLERY | Muito mais que roupas.</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/ramazzoni-crest.svg" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/product-experience.css" />
+    <link rel="stylesheet" href="/src/styles/responsive.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-experience">Pular para a experiência principal</a>
+
+    <header id="site-header" class="site-header" role="banner"></header>
+
+    <main id="main-experience" class="gallery-experience" tabindex="-1">
+      <!-- Palco WebGL 3D em tempo real -->
+      <div id="webgl-stage" class="webgl-stage" aria-hidden="true">
+        <canvas id="gallery-canvas" class="gallery-canvas"></canvas>
+      </div>
+
+      <!-- Pista de rolagem física sincronizada com a câmera 3D -->
+      <div id="scroll-track" class="scroll-track" aria-hidden="true">
+        <div class="scroll-segment" data-station-segment="0"></div>
+        <div class="scroll-segment" data-station-segment="1"></div>
+        <div class="scroll-segment" data-station-segment="2"></div>
+        <div class="scroll-segment" data-station-segment="3"></div>
+        <div class="scroll-segment" data-station-segment="4"></div>
+        <div class="scroll-segment" data-station-segment="5"></div>
+        <div class="scroll-segment" data-station-segment="6"></div>
+      </div>
+
+      <!-- Camada HUD e Estações -->
+      <section id="station-overlay" class="station-overlay" aria-label="Navegação e exposições da galeria">
+        <!-- Conteúdo editorial inicial renderizado imediatamente para LCP rápido e zero CLS -->
+        <article id="editorial-panel" class="editorial-panel" aria-live="polite">
+          <div class="editorial-brand-row">
+            <img
+              src="/brand/ramazzoni-crest.svg"
+              alt="Brasão Ramazzoni"
+              width="64"
+              height="48"
+              class="editorial-crest"
+            />
+            <span id="editorial-kicker" class="editorial-kicker">ESTAÇÃO 00 · ENTRADA INSTITUCIONAL</span>
+          </div>
+          <h1 id="editorial-title" class="editorial-title">RAMAZZONI — THE GALLERY</h1>
+          <p id="editorial-subtitle" class="editorial-subtitle">Muito mais que roupas.</p>
+          <p id="editorial-description" class="editorial-description">
+            Percorra uma arquitetura de arcos iluminados onde cada peça é apresentada como obra autoral de alfaiataria casual e conforto contemporâneo.
+          </p>
+          <div class="editorial-actions">
+            <button type="button" id="editorial-primary-btn" class="btn btn-gold">
+              Explorar Galeria
+            </button>
+            <button type="button" id="editorial-catalog-btn" class="btn btn-ghost">
+              Ver Catálogo Convencional
+            </button>
+          </div>
+          <p id="status-banner" class="status-banner" hidden></p>
+        </article>
+
+        <!-- Card lateral (Desktop) -->
+        <aside id="desktop-card-root" class="desktop-card-root" aria-label="Peça em exposição"></aside>
+
+        <!-- Controles rápidos de navegação e aproximação (Mobile First & Teclado) -->
+        <div id="quick-controls" class="quick-controls" role="group" aria-label="Controles de deslocamento na galeria">
+          <button type="button" id="btn-prev-station" class="ctrl-btn" aria-label="Estação anterior">
+            Anterior
+          </button>
+          <button type="button" id="btn-zoom-toggle" class="ctrl-btn ctrl-btn-accent" aria-pressed="false" hidden>
+            Aproximar peça
+          </button>
+          <button type="button" id="btn-next-station" class="ctrl-btn" aria-label="Próxima estação">
+            Próxima
+          </button>
+        </div>
+
+        <!-- Trilho de estações 00–06 -->
+        <nav id="station-rail" class="station-rail" aria-label="Trilho de estações da galeria"></nav>
+
+        <!-- Bottom sheet recolhível (Mobile) -->
+        <section id="mobile-sheet-root" class="mobile-sheet-root" aria-label="Resumo da peça no mobile"></section>
+      </section>
+
+      <!-- Catálogo Alternativo Acessível (sem WebGL / movimento reduzido / opção direta) -->
+      <section
+        id="fallback-catalog"
+        class="fallback-catalog"
+        hidden
+        aria-label="Catálogo editorial acessível Ramazzoni"
+      ></section>
+    </main>
+
+    <!-- Diálogos sobrepostos (Detalhes da Peça e Sacola Demonstrativa) -->
+    <div id="product-details-root"></div>
+    <div id="shopping-bag-root"></div>
+
+    <!-- Região viva para leitores de tela -->
+    <div id="a11y-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <noscript>
+      <div class="noscript-banner">
+        RAMAZZONI — THE GALLERY requer JavaScript habilitado para carregar a galeria 3D interativa ou o catálogo demonstrativo.
+      </div>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

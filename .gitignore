@@ -1,0 +1,42 @@
+# Dependências
+node_modules/
+
+# Build de produção (gerado automaticamente)
+dist/
+dist-ssr/
+
+# Variáveis de ambiente locais (nunca comitar segredos)
+.env
+.env.local
+.env.*.local
+
+# Referências internas e originais brutos fora de public/
+references/*
+!references/.gitkeep
+Fotos/
+
+# Logs e arquivos temporários
+logs/
+*.log
+npm-debug.log*
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Relatórios de testes locais
+playwright-report/
+test-results/
+coverage/
+
+# Segredos e chaves (ADMIN_SECURITY §9)
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+supabase/.temp/

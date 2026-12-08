@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Vista arquitetônica editorial da Galeria Ramazzoni">
+  <defs>
+    <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1c1815"/>
+      <stop offset="55%" stop-color="#120f0d"/>
+      <stop offset="100%" stop-color="#090807"/>
+    </linearGradient>
+    <radialGradient id="warmGlow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#d8b26e" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#8b6734" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#090807" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#wallGrad)"/>
+  <rect width="1600" height="900" fill="url(#warmGlow)"/>
+  <g fill="none" stroke="#c8a45d" stroke-opacity="0.35" stroke-width="2">
+    <path d="M260 900 L260 390 A540 330 0 0 1 1340 390 L1340 900"/>
+    <path d="M400 900 L400 420 A400 250 0 0 1 1200 420 L1200 900"/>
+    <path d="M525 900 L525 450 A275 180 0 0 1 1075 450 L1075 900"/>
+    <path d="M635 900 L635 478 A165 115 0 0 1 965 478 L965 900"/>
+  </g>
+  <line x1="0" y1="735" x2="1600" y2="735" stroke="#c8a45d" stroke-opacity="0.22"/>
+</svg>
