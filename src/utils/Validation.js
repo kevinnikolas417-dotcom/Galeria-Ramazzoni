@@ -71,6 +71,34 @@ export function validateProductSelection(product, { colorId, size } = {}) {
     return { valid: false, error: 'Selecione um tamanho disponível.' };
   }
 
+  if (Array.isArray(product.variants) && product.variants.length > 0) {
+    const matchedVariant = product.variants.find(
+      (v) => v.colorId === validColor.id && v.size === size
+    );
+    if (!matchedVariant) {
+      return { valid: false, error: 'Combinação de cor e tamanho não cadastrada.' };
+    }
+    if (matchedVariant.availability === 'unavailable') {
+      return {
+        valid: false,
+        error: `O tamanho ${size} não está disponível na cor ${validColor.label}.`,
+      };
+    }
+
+    return {
+      valid: true,
+      error: null,
+      variant: {
+        productId: product.id,
+        sku: matchedVariant.sku,
+        colorId: validColor.id,
+        colorLabel: validColor.label,
+        size,
+        priceCents: matchedVariant.priceCents,
+      },
+    };
+  }
+
   const variantSku = `${product.sku}-${validColor.skuCode}-${size}`;
   return {
     valid: true,
@@ -81,6 +109,7 @@ export function validateProductSelection(product, { colorId, size } = {}) {
       colorId: validColor.id,
       colorLabel: validColor.label,
       size,
+      priceCents: product.priceCents,
     },
   };
 }

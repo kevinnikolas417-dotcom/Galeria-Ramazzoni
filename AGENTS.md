@@ -1,13 +1,16 @@
 # AGENTS.md — Regras Permanentes do Projeto
 ## RAMAZZONI — THE GALLERY (*Muito mais que roupas.*)
 
-Este documento define as diretrizes obrigatórias e permanentes para todos os agentes e sessões de desenvolvimento neste repositório. A fonte de verdade integral do projeto é [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md).
+Este documento define as diretrizes obrigatórias e permanentes para todos os agentes e sessões de desenvolvimento neste repositório. As fontes de verdade oficiais do projeto são:
+- [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md) — Arquitetura, tecnologias, segurança, responsividade e homologação.
+- [`docs/GUIA_FOTOGRAFICO.md`](./docs/GUIA_FOTOGRAFICO.md) — Direção fotográfica `3:4`, fidelidade ao produto, derivados e entrega de imagens.
+- [`docs/PRODUCT_EXPERIENCE.md`](./docs/PRODUCT_EXPERIENCE.md) — Módulo comercial editorial integrado (`RAMAZZONI — PRODUCT EXPERIENCE`).
 
 ---
 
 ## 1. Autoridade e Governança
 
-1. **Leitura obrigatória:** Ler [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md) antes de propor ou alterar qualquer código, apresentando o plano e os arquivos afetados quando houver mudança estrutural.
+1. **Leitura obrigatória:** Ler [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md), [`docs/GUIA_FOTOGRAFICO.md`](./docs/GUIA_FOTOGRAFICO.md) e [`docs/PRODUCT_EXPERIENCE.md`](./docs/PRODUCT_EXPERIENCE.md) antes de propor ou alterar qualquer código, apresentando o plano e os arquivos afetados quando houver mudança estrutural.
 2. **Imutabilidade sem autorização:** Não alterar tecnologias, arquitetura de pastas/módulos, requisitos funcionais, decisões visuais ou configurações de segurança sem autorização expressa do responsável pelo projeto.
 3. **Proibição de deploy não autorizado:** Nunca publicar o site, acionar serviços externos de hospedagem ou disponibilizar URLs públicas sem aprovação expressa. Publicar exclusivamente o conteúdo gerado em `dist/` quando autorizado.
 4. **Escopo restrito ao diretório:** Trabalhar apenas dentro do workspace do projeto. Não acessar credenciais externas, ERPs, arquivos pessoais fora do projeto ou ambientes de produção.
@@ -49,8 +52,16 @@ Este documento define as diretrizes obrigatórias e permanentes para todos os ag
 
 - **Paleta e tipografia:** Preto, dourado, bege, off-white e madeira escura; serifada elegante em títulos e sans-serif legível na UI, com fontes licenciadas hospedadas localmente (`public/`).
 - **Dados oficiais (`src/data/products.js`):** Nunca inventar preços definitivos, SKUs finais, estoque real, composição ou links externos de venda como se fossem oficiais. Enquanto dados/fotos oficiais estiverem pendentes, sinalizar explicitamente no código e na interface todo item ou asset provisório para substituição obrigatória antes da publicação.
-- **Fidelidade fotográfica:** Nunca aplicar filtros, LUTs ou pós-processamento que alterem cor, estampa, textura ou caimento das fotografias reais dos produtos.
-- **Sacola demonstrativa:** Valores em centavos inteiros (BRL), validação de SKU/cor/tamanho antes de adicionar, persistência versionada em `localStorage`, recuperação graciosa contra dados corrompidos e aviso explícito de que a sacola não constitui pedido confirmado.
+- **Fidelidade fotográfica e padrão `3:4` (`GUIA_FOTOGRAFICO.md`):**
+  - Nunca aplicar filtros, LUTs, recoloração CSS ou pós-processamento que alterem cor, estampa, textura ou caimento das fotografias reais dos produtos.
+  - Manter quadros 3D padronizados em proporção vertical `3:4` com fundo neutro `#F1EDE5`, sem incorporar molduras, textos ou spotlights aos arquivos de imagem.
+  - Servir derivados otimizados em sRGB (`WebP` + fallback `JPEG`) sem metadados EXIF/GPS em `public/products/<slug>/<cor>/`, mantendo originais brutos e aprovações fora de `public/` e `dist/` (`references/fotografia/`).
+  - Não permitir que a redução de resolução do perfil econômico WebGL degrade a nitidez das fotografias comerciais exibidas na `Product Experience`.
+- **Módulo `RAMAZZONI — PRODUCT EXPERIENCE` (`PRODUCT_EXPERIENCE.md`):**
+  - Tratar como módulo HTML/CSS integrado à galeria (nunca uma segunda aplicação isolada): paleta editorial off-white `#F1EDE5`, preto `#191817` e dourado discreto `#B58A3A` (apenas com contraste WCAG 2.2 AA), proporção desktop ~65% mídia / 35% informações e mobile tela inteira com carrossel touch + barra inferior fixa (`safe-area-inset`).
+  - Ao abrir o painel, salvar estação, pose da câmera, variante e foco; suspender caminhada e loop de renderização 3D; aplicar contenção de foco (`inert` no fundo) e hierarquia de `Escape` (fecha primeiro o Lightbox, depois o painel); restaurar integralmente estado e foco ao fechar.
+  - Nunca converter `priceCents: null` em `R$ 0,00`, nem inventar condições de PIX, parcelamento, frete, descontos ou escassez fictícia.
+- **Sacola demonstrativa:** Valores em centavos inteiros (BRL), validação de SKU/cor/tamanho e disponibilidade antes de adicionar, persistência versionada em `localStorage`, recuperação graciosa contra dados corrompidos e aviso explícito de que a sacola não constitui pedido confirmado (direcionando ao WhatsApp oficial aprovado apenas para confirmação).
 
 ---
 

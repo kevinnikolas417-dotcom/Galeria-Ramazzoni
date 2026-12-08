@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.2.0] - 2026-12-08
+
+### Adicionado
+- Documentos oficiais complementares `docs/GUIA_FOTOGRAFICO.md` e `docs/PRODUCT_EXPERIENCE.md`, além de atualização das diretrizes permanentes em `AGENTS.md` e `README.md`.
+- Pipeline fotográfico local para a **Estação Piloto 01 — Moletom Gola** com 8 fotografias reais (`exposicao`, `modelo-frente`, `lifestyle`, `costas`, `angulo-45`, `macro-tecido`, `detalhe-gola` e `detalhe-aberto`), gerando derivados responsivos sRGB em `WebP` + fallback `JPEG` sem metadados EXIF em `public/products/moletom-gola/preto/` e estrutura privada `references/fotografia/`.
+- Módulo editorial integrado **RAMAZZONI — PRODUCT EXPERIENCE** (`src/ui/ProductDetails.js`, `src/ui/product/{ProductMedia,ProductLightbox,VariantSelector,ProductInformation,SizeGuide}.js`, `src/state/ProductSelection.js` e `src/styles/product-experience.css`):
+  - Paleta editorial `#F1EDE5` / `#191817` / `#B58A3A`, layout desktop ~65/35 e Mobile First tela inteira com carrossel touch, `<picture>`/`srcset`, Lightbox sob demanda, tabela de medidas e accordions acessíveis.
+  - Transição cinematográfica de câmera, suspensão total do render loop WebGL com painel aberto, fundo inerte (`inert`), focus trap, hierarquia da tecla `Escape` (fecha Lightbox antes do painel) e restauração exata de pose e foco ao fechar.
+- Padronização dos quadros 3D em proporção `3:4` com fundo `#F1EDE5`, resolução adaptativa desacoplada do painel HTML e troca dinâmica de textura por variante de cor (`Exhibitions.js` e `AssetLoader.js`).
+- Suíte de testes unitários expandida em `tests/unit/product-experience.test.js`.
+
 ## [0.1.1] - 2026-12-07
 
 ### Adicionado

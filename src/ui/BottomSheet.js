@@ -1,18 +1,16 @@
 import { formatCentsToBRL } from '../utils/Formatters.js';
-import { buildVariantControlsDOM } from './ProductCard.js';
+import { buildCardCommercialControlsDOM } from './ProductCard.js';
 
 export class BottomSheet {
   constructor({
     container,
-    getSelection,
-    onUpdateSelection,
+    productSelection,
     onAddToBag,
     onOpenDetails,
     onExpandedChange,
   }) {
     this.container = container;
-    this.getSelection = getSelection;
-    this.onUpdateSelection = onUpdateSelection;
+    this.productSelection = productSelection;
     this.onAddToBag = onAddToBag;
     this.onOpenDetails = onOpenDetails;
     this.onExpandedChange = onExpandedChange;
@@ -56,12 +54,11 @@ export class BottomSheet {
     if (!this.container || !product) return;
 
     this.container.replaceChildren();
-    const selection = this.getSelection(product);
+    const selection = this.productSelection.get(product);
 
     const sheet = document.createElement('div');
     sheet.className = 'bottom-sheet';
 
-    // Barra compacta sempre visível sem cobrir a moldura 3D centralizada
     const bar = document.createElement('div');
     bar.className = 'bottom-sheet-bar';
 
@@ -80,6 +77,19 @@ export class BottomSheet {
 
     summary.append(title, price);
 
+    const barActions = document.createElement('div');
+    barActions.className = 'bottom-sheet-bar-actions';
+
+    // Botão direto Ver detalhes sempre acessível no mobile (PRODUCT_EXPERIENCE Seção 2.4)
+    const directDetailsBtn = document.createElement('button');
+    directDetailsBtn.type = 'button';
+    directDetailsBtn.className = 'bottom-sheet-details-btn';
+    directDetailsBtn.textContent = 'Ver detalhes';
+    directDetailsBtn.addEventListener('click', () => {
+      this.setExpanded(false, false);
+      this.onOpenDetails(product.id, directDetailsBtn);
+    });
+
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'bottom-sheet-toggle';
@@ -89,7 +99,8 @@ export class BottomSheet {
       this.setExpanded(!this.isExpanded);
     });
 
-    bar.append(summary, toggleBtn);
+    barActions.append(directDetailsBtn, toggleBtn);
+    bar.append(summary, barActions);
     sheet.appendChild(bar);
 
     if (this.isExpanded) {
@@ -108,24 +119,15 @@ export class BottomSheet {
       desc.textContent = product.shortDescription;
       body.appendChild(desc);
 
-      const controls = buildVariantControlsDOM({
+      const controls = buildCardCommercialControlsDOM({
         product,
         selection,
-        onSelectColor: (colorId) => {
-          this.onUpdateSelection(product.id, { colorId, feedbackMessage: null });
-          this.render();
-        },
-        onSelectSize: (size) => {
-          this.onUpdateSelection(product.id, { size, feedbackMessage: null });
-          this.render();
-        },
-        onAddToBag: () => {
-          this.onAddToBag(product.id);
-          this.render();
-        },
-        onOpenDetails: (prodId) => {
+        onSelectColor: (colorId) => this.productSelection.selectColor(product.id, colorId),
+        onSelectSize: (size) => this.productSelection.selectSize(product.id, size),
+        onAddToBag: (id) => this.onAddToBag(id),
+        onOpenDetails: (prodId, btnEl) => {
           this.setExpanded(false, false);
-          this.onOpenDetails(prodId);
+          this.onOpenDetails(prodId, btnEl);
         },
       });
 

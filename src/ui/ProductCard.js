@@ -1,132 +1,67 @@
+import { getVariantForSelection } from '../data/products.js';
 import { formatCentsToBRL } from '../utils/Formatters.js';
+import { buildVariantSelectorDOM } from './product/VariantSelector.js';
 
-/**
- * Construtor compartilhado e seguro (zero innerHTML) dos seletores de variante
- * e ações comerciais para Desktop Card, BottomSheet, Detalhes e Catálogo.
- */
-export function buildVariantControlsDOM({
+export function buildCardCommercialControlsDOM({
   product,
   selection,
   onSelectColor,
   onSelectSize,
   onAddToBag,
   onOpenDetails,
-  showDetailsButton = true,
 }) {
   const fragment = document.createDocumentFragment();
 
-  // Grupo de Cores
-  const colorGroup = document.createElement('div');
-  colorGroup.className = 'variant-group';
+  const variantDom = buildVariantSelectorDOM({
+    product,
+    selection,
+    onSelectColor,
+    onSelectSize,
+    theme: 'dark',
+  });
+  fragment.appendChild(variantDom);
 
-  const colorLabel = document.createElement('span');
-  colorLabel.className = 'variant-label';
-  const activeColorObj = product.colors.find((c) => c.id === selection.colorId);
-  colorLabel.textContent = activeColorObj
-    ? `Cor: ${activeColorObj.label}`
-    : 'Cor: selecione uma opção';
-  colorGroup.appendChild(colorLabel);
-
-  const colorOptions = document.createElement('div');
-  colorOptions.className = 'variant-options';
-  colorOptions.setAttribute('role', 'group');
-  colorOptions.setAttribute('aria-label', `Cores disponíveis para ${product.name}`);
-
-  for (const color of product.colors) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'swatch-btn';
-    const isSelected = selection.colorId === color.id;
-    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-
-    const dot = document.createElement('span');
-    dot.className = `color-dot color-dot-${color.id}`;
-    dot.setAttribute('aria-hidden', 'true');
-
-    const txt = document.createElement('span');
-    txt.textContent = color.label;
-
-    btn.append(dot, txt);
-    btn.addEventListener('click', () => onSelectColor(color.id));
-    colorOptions.appendChild(btn);
-  }
-  colorGroup.appendChild(colorOptions);
-  fragment.appendChild(colorGroup);
-
-  // Grupo de Tamanhos
-  const sizeGroup = document.createElement('div');
-  sizeGroup.className = 'variant-group';
-
-  const sizeLabel = document.createElement('span');
-  sizeLabel.className = 'variant-label';
-  sizeLabel.textContent = selection.size
-    ? `Tamanho selecionado: ${selection.size}`
-    : 'Tamanho: obrigatório selecionar';
-  sizeGroup.appendChild(sizeLabel);
-
-  const sizeOptions = document.createElement('div');
-  sizeOptions.className = 'variant-options';
-  sizeOptions.setAttribute('role', 'group');
-  sizeOptions.setAttribute('aria-label', `Tamanhos disponíveis para ${product.name}`);
-
-  for (const size of product.sizes) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'size-btn';
-    const isSelected = selection.size === size;
-    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-    btn.textContent = size;
-    btn.addEventListener('click', () => onSelectSize(size));
-    sizeOptions.appendChild(btn);
-  }
-  sizeGroup.appendChild(sizeOptions);
-  fragment.appendChild(sizeGroup);
-
-  // Feedback de validação / adição
   const feedbackEl = document.createElement('p');
   feedbackEl.className = 'feedback-msg';
   feedbackEl.setAttribute('role', 'status');
   if (selection.feedbackMessage) {
     feedbackEl.textContent = selection.feedbackMessage;
-    feedbackEl.classList.add(selection.feedbackType === 'error' ? 'is-error' : 'is-success');
+    feedbackEl.classList.add(
+      selection.feedbackType === 'error' ? 'is-error' : 'is-success'
+    );
   }
   fragment.appendChild(feedbackEl);
 
-  // Botões de ação
   const actions = document.createElement('div');
   actions.className = 'card-actions';
+
+  const detailsBtn = document.createElement('button');
+  detailsBtn.type = 'button';
+  detailsBtn.className = 'btn btn-ghost';
+  detailsBtn.textContent = 'Ver detalhes';
+  detailsBtn.addEventListener('click', () => onOpenDetails(product.id, detailsBtn));
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
   addBtn.className = 'btn btn-gold';
   addBtn.textContent = 'Adicionar à sacola';
-  addBtn.addEventListener('click', () => onAddToBag());
-  actions.appendChild(addBtn);
+  addBtn.addEventListener('click', () => onAddToBag(product.id));
 
-  if (showDetailsButton && typeof onOpenDetails === 'function') {
-    const detailsBtn = document.createElement('button');
-    detailsBtn.type = 'button';
-    detailsBtn.className = 'btn btn-ghost';
-    detailsBtn.textContent = 'Ver detalhes e medidas';
-    detailsBtn.addEventListener('click', () => onOpenDetails(product.id));
-    actions.appendChild(detailsBtn);
-  }
-
+  actions.append(addBtn, detailsBtn);
   fragment.appendChild(actions);
+
   return fragment;
 }
 
 export class ProductCard {
   constructor({
     container,
-    getSelection,
-    onUpdateSelection,
+    productSelection,
     onAddToBag,
     onOpenDetails,
   }) {
     this.container = container;
-    this.getSelection = getSelection;
-    this.onUpdateSelection = onUpdateSelection;
+    this.productSelection = productSelection;
     this.onAddToBag = onAddToBag;
     this.onOpenDetails = onOpenDetails;
     this.currentProduct = null;
@@ -143,7 +78,6 @@ export class ProductCard {
     }
 
     this.container.hidden = false;
-    // Posiciona o card do lado oposto ao quadro 3D para jamais cobrir a peça
     this.container.classList.toggle('is-docked-left', product.gallerySide === 'right');
     this.render();
   }
@@ -153,7 +87,14 @@ export class ProductCard {
     if (!this.container || !product) return;
 
     this.container.replaceChildren();
-    const selection = this.getSelection(product);
+    const selection = this.productSelection.get(product);
+    const variant = selection.size
+      ? getVariantForSelection(product, selection.colorId, selection.size)
+      : null;
+    const priceCents =
+      variant && Number.isInteger(variant.priceCents)
+        ? variant.priceCents
+        : product.priceCents;
 
     const card = document.createElement('article');
     card.className = 'product-card';
@@ -180,11 +121,11 @@ export class ProductCard {
 
     const priceEl = document.createElement('span');
     priceEl.className = 'product-card-price';
-    priceEl.textContent = formatCentsToBRL(product.priceCents);
+    priceEl.textContent = formatCentsToBRL(priceCents);
 
     const priceNote = document.createElement('span');
     priceNote.className = 'product-card-price-note';
-    priceNote.textContent = product.isProvisionalPrice ? '(valor demonstrativo)' : '';
+    priceNote.textContent = product.isProvisionalPrice ? '(demonstrativo)' : '';
 
     priceRow.append(priceEl, priceNote);
     card.appendChild(priceRow);
@@ -194,22 +135,13 @@ export class ProductCard {
     desc.textContent = product.shortDescription;
     card.appendChild(desc);
 
-    const controls = buildVariantControlsDOM({
+    const controls = buildCardCommercialControlsDOM({
       product,
       selection,
-      onSelectColor: (colorId) => {
-        this.onUpdateSelection(product.id, { colorId, feedbackMessage: null });
-        this.render();
-      },
-      onSelectSize: (size) => {
-        this.onUpdateSelection(product.id, { size, feedbackMessage: null });
-        this.render();
-      },
-      onAddToBag: () => {
-        this.onAddToBag(product.id);
-        this.render();
-      },
-      onOpenDetails: this.onOpenDetails,
+      onSelectColor: (colorId) => this.productSelection.selectColor(product.id, colorId),
+      onSelectSize: (size) => this.productSelection.selectSize(product.id, size),
+      onAddToBag: (id) => this.onAddToBag(id),
+      onOpenDetails: (id, btnEl) => this.onOpenDetails(id, btnEl),
     });
 
     card.appendChild(controls);

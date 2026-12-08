@@ -10,12 +10,13 @@ Landing page comercial imersiva 3D em tempo real (`pt-BR`) desenvolvida para a m
 - **Galeria 3D em tempo real:** Corredor arquitetônico procedural com 8 arcos sequenciais iluminados, paredes minerais texturizadas, piso escuro reflexivo, bancos em madeira nogueira e couro, spotlights e 5 nichos museológicos de exposição.
 - **7 Estações (`00` a `06`):**
   - `00`: Entrada institucional e convite à exploração.
-  - `01`: Moletom Gola *(fotografia real de estúdio)*.
+  - `01`: Moletom Gola *(estação piloto com 8 fotografias reais em derivados responsivos WebP/JPEG sem EXIF)*.
   - `02`: Vestido feminino *(asset provisório sinalizado)*.
   - `03`: Conjunto estilo linho *(asset provisório sinalizado)*.
   - `04`: Calça Legging *(asset provisório sinalizado)*.
-  - `05`: Moletom Canguru *(fotografia de acervo sinalizada para validação comercial)*.
+  - `05`: Moletom Canguru *(fotografia frontal otimizada em WebP sem EXIF para validação comercial)*.
   - `06`: Encerramento institucional, essência da marca e contato.
+- **RAMAZZONI — PRODUCT EXPERIENCE:** Módulo editorial integrado (`#F1EDE5` off-white, `#191817` preto, `#B58A3A` dourado discreto), layout desktop ~65% fotografia / 35% informações comerciais e layout Mobile First tela inteira com carrossel por toque, `<picture>` responsivo, Lightbox de zoom sob demanda, guia de medidas, accordions acessíveis e suspensão automática do loop 3D enquanto aberto.
 - **Mobile First Real:** Perfis independentes de câmera e UI (`MobileCamera` vertical centralizando a peça + `BottomSheet` recolhível + controles rápidos táteis `>= 44x44 px` vs. `DesktopCamera` panorâmica + `ProductCard` lateral).
 - **Resiliência e Acessibilidade:** `FallbackCatalog` editorial completo ativável a qualquer momento ou automaticamente na ausência de WebGL, suporte a teclado (`Tab`, setas, `Home`, `End`, `Escape`), anúncios `aria-live`, respeito a `prefers-reduced-motion` e recuperação de `webglcontextlost`.
 - **Limites do MVP:** Não executa cobrança financeira real, login de clientes, banco de dados ou backend.
@@ -59,7 +60,9 @@ npm.cmd run preview
 ## Documentação Oficial do Repositório
 
 - [AGENTS.md](./AGENTS.md) — Regras permanentes de governança para agentes e desenvolvedores.
-- [docs/ESPECIFICACAO.md](./docs/ESPECIFICACAO.md) — Especificação oficial completa (v1.0).
+- [docs/ESPECIFICACAO.md](./docs/ESPECIFICACAO.md) — Especificação oficial de arquitetura e segurança (v1.0).
+- [docs/GUIA_FOTOGRAFICO.md](./docs/GUIA_FOTOGRAFICO.md) — Guia de direção fotográfica, proporção `3:4` e entrega de imagens (v1.0).
+- [docs/PRODUCT_EXPERIENCE.md](./docs/PRODUCT_EXPERIENCE.md) — Especificação do módulo comercial editorial `Product Experience` (v1.0).
 - [docs/SECURITY.md](./docs/SECURITY.md) — Modelo de ameaças, CSP, headers HTTP, validação e LGPD.
 - [docs/TESTES.md](./docs/TESTES.md) — Matriz de testes executados, métricas e limitações conhecidas.
 - [docs/DEPLOY.md](./docs/DEPLOY.md) — Procedimento seguro de publicação estática e rollback.

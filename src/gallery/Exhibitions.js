@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GALLERY_METRICS } from './Architecture.js';
-import { PRODUCTS } from '../data/products.js';
+import {
+  PRODUCTS,
+  getExhibitionMediaForColor,
+  getProductById,
+} from '../data/products.js';
 
 function createPlaqueTexture(stationCode, title, isProvisional) {
   const canvas = document.createElement('canvas');
@@ -26,7 +30,7 @@ function createPlaqueTexture(stationCode, title, isProvisional) {
     ctx.fillStyle = isProvisional ? '#d8b26e' : '#a89c8d';
     ctx.font = '15px system-ui, sans-serif';
     ctx.fillText(
-      isProvisional ? 'Asset visual provisório · Ramazzoni' : 'Acervo Fotográfico Real · Ramazzoni',
+      isProvisional ? 'Fotografia oficial pendente · Ramazzoni' : 'Curadoria Fotográfica 3:4 · Ramazzoni',
       30,
       128
     );
@@ -44,11 +48,28 @@ export class GalleryExhibitions {
     this.interactiveMeshes = [];
     this.stationAnchors = new Map();
     this.photoMeshesByProduct = new Map();
+    this.activeColorByProduct = new Map();
+    this.activeUrlByProduct = new Map();
+    this.requestSeqByProduct = new Map();
 
-    this.maxPhotoOpeningWidth = 1.66;
+    // Abertura padronizada 3:4 (1.56m / 2.08m = 0.75) conforme Guia Fotográfico Seção 3.1 e 9
+    this.maxPhotoOpeningWidth = 1.56;
     this.maxPhotoOpeningHeight = 2.08;
+    this.currentProfileId = 'balanced';
+    this.currentAnisotropy = 2;
 
     this.buildFrames();
+  }
+
+  resolveThreeTextureUrl(media, profileId = this.currentProfileId) {
+    if (!media) return null;
+    if (profileId === 'economy') {
+      return media.threeCompactSrc || media.threeStandardSrc || media.fallbackSrc;
+    }
+    if (profileId === 'ultra') {
+      return media.threeHighSrc || media.threeStandardSrc || media.fallbackSrc;
+    }
+    return media.threeStandardSrc || media.threeHighSrc || media.fallbackSrc;
   }
 
   buildFrames() {
@@ -73,15 +94,25 @@ export class GalleryExhibitions {
       metalness: 0.85,
     });
 
-    const matboardMat = new THREE.MeshStandardMaterial({
-      color: 0xf2ede4,
-      roughness: 0.92,
+    const matboardPbrMat = new THREE.MeshStandardMaterial({
+      color: 0xf1ede5,
+      roughness: 0.94,
       metalness: 0.0,
     });
 
-    const nicheGeo = new THREE.BoxGeometry(0.08, 3.25, 2.68);
-    const outerFrameGeo = new THREE.BoxGeometry(0.11, 2.54, 2.04);
-    const matboardGeo = new THREE.PlaneGeometry(1.88, 2.38);
+    // Fundo interno 3:4 em #F1EDE5 puro (toneMapped: false) para fusão contínua com o fundo off-white da foto
+    const photoBackplateMat = new THREE.MeshBasicMaterial({
+      color: 0xf1ede5,
+      toneMapped: false,
+    });
+
+    const nicheGeo = new THREE.BoxGeometry(0.08, 3.2, 2.52);
+    const outerFrameGeo = new THREE.BoxGeometry(0.11, 2.44, 1.92);
+    const matboardGeo = new THREE.PlaneGeometry(1.76, 2.28);
+    const openingBackplateGeo = new THREE.PlaneGeometry(
+      this.maxPhotoOpeningWidth,
+      this.maxPhotoOpeningHeight
+    );
     const plaqueGeo = new THREE.PlaneGeometry(0.66, 0.21);
 
     PRODUCTS.forEach((product, idx) => {
@@ -91,6 +122,9 @@ export class GalleryExhibitions {
       const inwardDir = isLeft ? 1 : -1;
       const rotationY = isLeft ? Math.PI / 2 : -Math.PI / 2;
 
+      const defaultColorId = product.colors[0]?.id || null;
+      this.activeColorByProduct.set(product.id, defaultColorId);
+
       const stationGroup = new THREE.Group();
       stationGroup.position.set(wallX + inwardDir * 0.04, GALLERY_METRICS.frameCenterY, zPos);
 
@@ -98,25 +132,31 @@ export class GalleryExhibitions {
       const niche = new THREE.Mesh(nicheGeo, nicheMat);
       stationGroup.add(niche);
 
-      // Moldura dourada escovada
+      // Moldura dourada escovada 3:4
       const outerFrame = new THREE.Mesh(outerFrameGeo, goldFrameMat);
       outerFrame.position.x = inwardDir * 0.045;
       outerFrame.castShadow = true;
       outerFrame.receiveShadow = true;
       stationGroup.add(outerFrame);
 
-      // Passe-partout off-white de museu
-      const matboard = new THREE.Mesh(matboardGeo, matboardMat);
-      matboard.position.x = inwardDir * 0.104;
+      // Passe-partout de museu
+      const matboard = new THREE.Mesh(matboardGeo, matboardPbrMat);
+      matboard.position.x = inwardDir * 0.103;
       matboard.rotation.y = rotationY;
       stationGroup.add(matboard);
 
-      // Plano fotográfico com fidelidade cromática comercial 100% (sem distorção de toneMapping/bloom)
-      const primaryImg = product.images[0];
+      // Abertura 3:4 padronizada (#F1EDE5)
+      const backplate = new THREE.Mesh(openingBackplateGeo, photoBackplateMat);
+      backplate.position.x = inwardDir * 0.107;
+      backplate.rotation.y = rotationY;
+      stationGroup.add(backplate);
+
+      // Plano fotográfico sRGB fiel à cor real da peça (sem deformação)
+      const initialMedia = getExhibitionMediaForColor(product, defaultColorId);
       const aspect =
-        primaryImg && primaryImg.width && primaryImg.height
-          ? primaryImg.width / primaryImg.height
-          : 0.8;
+        initialMedia && initialMedia.width && initialMedia.height
+          ? initialMedia.width / initialMedia.height
+          : 0.75;
       const { width, height } = this.computeContainedDimensions(aspect);
 
       const photoGeo = new THREE.PlaneGeometry(width, height);
@@ -126,7 +166,7 @@ export class GalleryExhibitions {
       });
 
       const photoMesh = new THREE.Mesh(photoGeo, photoMat);
-      photoMesh.position.x = inwardDir * 0.109;
+      photoMesh.position.x = inwardDir * 0.111;
       photoMesh.rotation.y = rotationY;
       photoMesh.userData = {
         stationIndex: product.stationIndex,
@@ -137,7 +177,7 @@ export class GalleryExhibitions {
       this.interactiveMeshes.push(photoMesh);
       this.photoMeshesByProduct.set(product.id, photoMesh);
 
-      // Placa museológica lateral/inferior
+      // Placa museológica
       const plaqueTex = createPlaqueTexture(
         product.stationCode,
         product.name,
@@ -148,7 +188,7 @@ export class GalleryExhibitions {
         toneMapped: false,
       });
       const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
-      plaqueMesh.position.set(inwardDir * 0.05, -1.46, 0);
+      plaqueMesh.position.set(inwardDir * 0.05, -1.42, 0);
       plaqueMesh.rotation.y = rotationY;
       stationGroup.add(plaqueMesh);
 
@@ -190,44 +230,78 @@ export class GalleryExhibitions {
     return { width, height };
   }
 
-  async loadProgressiveTextures(anisotropy = 2) {
+  async loadProgressiveTextures({ profileId = 'balanced', anisotropy = 2 } = {}) {
+    this.currentProfileId = profileId;
+    this.currentAnisotropy = anisotropy;
     if (!this.assetLoader || PRODUCTS.length === 0) return;
 
-    // 1. Carrega prioritariamente a primeira exposição (Estação 01 — Moletom Gola real)
+    // 1. Carrega prioritariamente a primeira exposição (Estação 01 — Piloto Moletom Gola)
     const firstProduct = PRODUCTS[0];
-    await this.applyTextureToProduct(firstProduct, anisotropy);
+    await this.setProductColorVariant(
+      firstProduct.id,
+      this.activeColorByProduct.get(firstProduct.id)
+    );
 
-    // 2. Pré-carrega progressivamente as próximas estações (02 a 05) sem travar a thread principal
-    const remainingQueue = PRODUCTS.slice(1).map((prod) => ({
-      product: prod,
-      url: prod.images[0].src,
-      label: prod.name,
-    }));
-
-    for (const entry of remainingQueue) {
-      this.assetLoader
-        .loadProductTexture(entry.url, { anisotropy, label: entry.label })
-        .then((texture) => {
-          this.bindTexture(entry.product, texture);
-        });
+    // 2. Pré-carrega progressivamente as demais estações
+    for (const prod of PRODUCTS.slice(1)) {
+      this.setProductColorVariant(prod.id, this.activeColorByProduct.get(prod.id));
     }
   }
 
-  async applyTextureToProduct(product, anisotropy) {
-    const img = product.images[0];
-    if (!img) return;
-    const texture = await this.assetLoader.loadProductTexture(img.src, {
-      anisotropy,
-      label: product.name,
+  async setProductColorVariant(productId, colorId) {
+    const product = getProductById(productId);
+    if (!product || !this.assetLoader) return;
+
+    const effectiveColorId = colorId || product.colors[0]?.id;
+    this.activeColorByProduct.set(productId, effectiveColorId);
+
+    const media = getExhibitionMediaForColor(product, effectiveColorId);
+    const targetUrl = this.resolveThreeTextureUrl(media, this.currentProfileId);
+    const previousUrl = this.activeUrlByProduct.get(productId);
+
+    // Token sequencial impede imagem errada após trocas rápidas de cor (Seção 13.3)
+    const nextSeq = (this.requestSeqByProduct.get(productId) || 0) + 1;
+    this.requestSeqByProduct.set(productId, nextSeq);
+
+    const texture = await this.assetLoader.loadProductTexture(targetUrl, {
+      anisotropy: this.currentAnisotropy,
+      label: `${product.name} (${effectiveColorId})`,
     });
+
+    if (this.requestSeqByProduct.get(productId) !== nextSeq) {
+      return;
+    }
+
+    this.activeUrlByProduct.set(productId, targetUrl);
     this.bindTexture(product, texture);
+
+    if (previousUrl && previousUrl !== targetUrl) {
+      const activeSet = new Set();
+      for (const mesh of this.photoMeshesByProduct.values()) {
+        if (mesh.material?.map) activeSet.add(mesh.material.map);
+      }
+      this.assetLoader.evictTexture(previousUrl, activeSet);
+    }
+  }
+
+  applyQualityProfile(profile) {
+    if (!profile) return;
+    const prevProfileId = this.currentProfileId;
+    this.currentProfileId = profile.id;
+    this.currentAnisotropy = profile.anisotropy || 2;
+
+    if (prevProfileId !== this.currentProfileId) {
+      for (const product of PRODUCTS) {
+        const colorId = this.activeColorByProduct.get(product.id);
+        this.setProductColorVariant(product.id, colorId);
+      }
+    }
   }
 
   bindTexture(product, texture) {
     const mesh = this.photoMeshesByProduct.get(product.id);
     if (!mesh || !texture) return;
 
-    // Ajusta geometria exatamente à proporção natural da foto carregada para zero deformação
     const imageEl = texture.image;
     if (imageEl && imageEl.width > 0 && imageEl.height > 0) {
       const naturalAspect = imageEl.width / imageEl.height;

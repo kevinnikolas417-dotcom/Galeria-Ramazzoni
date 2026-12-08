@@ -24,6 +24,7 @@ body {
   overflow-x: hidden;
 }
 
+html.is-dialog-open,
 body.is-dialog-open {
   overflow: hidden;
 }

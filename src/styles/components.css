@@ -489,6 +489,24 @@
   font-weight: 600;
 }
 
+.bottom-sheet-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bottom-sheet-details-btn {
+  min-height: var(--touch-min);
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-gold-muted);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-offwhite);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .bottom-sheet-toggle {
   min-height: var(--touch-min);
   padding: 8px 14px;
@@ -508,11 +526,11 @@
   border-top: 1px solid rgba(200, 164, 93, 0.2);
 }
 
-/* Modais / Painéis Sobrepostos (Detalhes e Sacola) */
+/* Modais / Painéis Sobrepostos (Sacola sobrepõe Product Experience com segurança) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 900;
+  z-index: 930;
   background: rgba(5, 4, 4, 0.78);
   backdrop-filter: blur(6px);
   display: flex;
@@ -748,8 +766,8 @@
 }
 
 .catalog-item-media {
-  aspect-ratio: 4 / 5;
-  background: #f3efe8;
+  aspect-ratio: 3 / 4;
+  background: #f1ede5;
   display: grid;
   place-items: center;
   padding: 12px;

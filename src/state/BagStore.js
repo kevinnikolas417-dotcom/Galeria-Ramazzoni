@@ -1,4 +1,8 @@
-import { getProductById } from '../data/products.js';
+import {
+  getExhibitionMediaForColor,
+  getProductById,
+  getVariantForSelection,
+} from '../data/products.js';
 import {
   MAX_BAG_ITEMS,
   MAX_QUANTITY_PER_ITEM,
@@ -187,17 +191,29 @@ export class BagStore {
       const product = getProductById(item.productId);
       if (!product) continue;
 
-      const lineTotalCents = product.priceCents * item.quantity;
+      const variant = getVariantForSelection(product, item.colorId, item.size);
+      const unitPriceCents =
+        variant && Number.isInteger(variant.priceCents)
+          ? variant.priceCents
+          : product.priceCents;
+
+      const media = getExhibitionMediaForColor(product, item.colorId);
+      const lineTotalCents = Number.isInteger(unitPriceCents)
+        ? unitPriceCents * item.quantity
+        : 0;
+
       totalItems += item.quantity;
       subtotalCents += lineTotalCents;
 
       detailedItems.push({
         ...item,
         name: product.name,
-        priceCents: product.priceCents,
+        priceCents: unitPriceCents,
         lineTotalCents,
         isProvisionalPrice: product.isProvisionalPrice,
-        image: product.images[0] || null,
+        image: media
+          ? { src: media.thumbSrc || media.fallbackSrc, alt: media.alt }
+          : null,
       });
     }
 

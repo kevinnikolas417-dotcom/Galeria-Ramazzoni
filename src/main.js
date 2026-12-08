@@ -1,5 +1,4 @@
 import {
-  PRODUCTS,
   STATIONS,
   getProductById,
   getProductByStation,
@@ -7,6 +6,7 @@ import {
 } from './data/products.js';
 import { BagStore } from './state/BagStore.js';
 import { Preferences } from './state/Preferences.js';
+import { ProductSelection } from './state/ProductSelection.js';
 import { Header } from './ui/Header.js';
 import { ProductCard } from './ui/ProductCard.js';
 import { BottomSheet } from './ui/BottomSheet.js';
@@ -35,23 +35,17 @@ class RamazzoniGalleryApp {
     this.bootTimestamp = performance.now();
     this.preferences = new Preferences();
     this.bagStore = new BagStore();
-
-    this.selectionByProduct = new Map();
-    for (const prod of PRODUCTS) {
-      this.selectionByProduct.set(prod.id, {
-        colorId: prod.colors[0]?.id || null,
-        size: null,
-        feedbackMessage: null,
-        feedbackType: null,
-      });
-    }
+    this.productSelection = new ProductSelection();
 
     this.activeStationIndex = 0;
     this.continuousProgress = 0;
     this.isManualZoomed = false;
     this.isHoverZoomed = false;
+    this.isOpeningProductTransition = false;
     this.isBottomSheetExpanded = false;
     this.webglOperational = false;
+    this.savedGallerySnapshot = null;
+    this.openTransitionTimer = null;
 
     this.rafId = null;
     this.settleFramesRemaining = 0;
@@ -113,29 +107,11 @@ class RamazzoniGalleryApp {
     this.statusBannerEl.hidden = false;
   }
 
-  getSelection(product) {
-    return (
-      this.selectionByProduct.get(product.id) || {
-        colorId: product.colors[0]?.id || null,
-        size: null,
-        feedbackMessage: null,
-        feedbackType: null,
-      }
-    );
-  }
-
-  updateSelection(productId, patch) {
-    const prod = getProductById(productId);
-    if (!prod) return;
-    const current = this.getSelection(prod);
-    this.selectionByProduct.set(productId, { ...current, ...patch });
-  }
-
   handleAddToBag(productId) {
     const product = getProductById(productId);
     if (!product) return;
 
-    const sel = this.getSelection(product);
+    const sel = this.productSelection.get(product);
     const result = this.bagStore.addItem(productId, {
       colorId: sel.colorId,
       size: sel.size,
@@ -143,19 +119,13 @@ class RamazzoniGalleryApp {
     });
 
     if (!result.ok) {
-      this.updateSelection(productId, {
-        feedbackMessage: result.error,
-        feedbackType: 'error',
-      });
+      this.productSelection.setFeedback(productId, result.error, 'error');
       this.announce(result.error);
       return;
     }
 
-    const okMsg = `${product.name} (${sel.size}) adicionado à sacola demonstrativa.`;
-    this.updateSelection(productId, {
-      feedbackMessage: okMsg,
-      feedbackType: 'success',
-    });
+    const okMsg = `${product.name} (${sel.size}) adicionado à sacola.`;
+    this.productSelection.setFeedback(productId, okMsg, 'success');
     this.announce(okMsg);
   }
 
@@ -163,13 +133,84 @@ class RamazzoniGalleryApp {
     const detailsOpen = this.productDetails?.isOpen() || false;
     const bagOpen = this.shoppingBag?.isOpen() || false;
     const catalogActive = document.body.classList.contains('is-catalog-mode');
-    return detailsOpen || bagOpen || this.isBottomSheetExpanded || catalogActive;
+    return (
+      detailsOpen ||
+      bagOpen ||
+      this.isOpeningProductTransition ||
+      this.isBottomSheetExpanded ||
+      catalogActive
+    );
   }
 
   syncModalBodyLock() {
     const modalOpen =
       (this.productDetails?.isOpen() || false) || (this.shoppingBag?.isOpen() || false);
+    document.documentElement.classList.toggle('is-dialog-open', modalOpen);
     document.body.classList.toggle('is-dialog-open', modalOpen);
+  }
+
+  /**
+   * Jornada cinematográfica de abertura da Product Experience (PRODUCT_EXPERIENCE Seção 2):
+   * Salva estação, progresso, scroll, variante e foco; aproxima suavemente a câmera (se 3D ativo
+   * e sem redução de movimento), abre o painel HTML e suspende o loop WebGL.
+   */
+  openProductExperience(productId, triggerEl = null) {
+    const product = getProductById(productId);
+    if (!product || this.productDetails?.isOpen()) return;
+
+    window.clearTimeout(this.openTransitionTimer);
+    const returnFocusEl = triggerEl || document.activeElement;
+
+    this.savedGallerySnapshot = {
+      stationIndex: this.activeStationIndex,
+      continuousProgress: this.continuousProgress,
+      scrollY: window.scrollY,
+      isManualZoomed: this.isManualZoomed,
+    };
+
+    const inCatalogMode = document.body.classList.contains('is-catalog-mode');
+    const reducedMotion = this.preferences.getState().systemReducedMotion;
+
+    if (!inCatalogMode && this.webglOperational && !reducedMotion) {
+      this.isOpeningProductTransition = true;
+      this.updateCameraTarget(false);
+      this.requestRender(20);
+
+      this.openTransitionTimer = window.setTimeout(() => {
+        this.isOpeningProductTransition = false;
+        this.productDetails.open(productId, { returnFocusEl });
+        // Suspende renderização 3D enquanto o painel editorial estiver aberto (Seção 2.7 e 12)
+        this.stopRenderLoop();
+        this.publishDiagnostics();
+      }, 210);
+    } else {
+      this.isOpeningProductTransition = false;
+      this.productDetails.open(productId, { returnFocusEl });
+      this.stopRenderLoop();
+      this.publishDiagnostics();
+    }
+  }
+
+  restoreGalleryFromProductExperience() {
+    window.clearTimeout(this.openTransitionTimer);
+    this.isOpeningProductTransition = false;
+    this.isHoverZoomed = false;
+
+    const snap = this.savedGallerySnapshot;
+    const inCatalogMode = document.body.classList.contains('is-catalog-mode');
+
+    if (snap && !inCatalogMode) {
+      this.activeStationIndex = snap.stationIndex;
+      this.continuousProgress = snap.continuousProgress;
+      this.isManualZoomed = snap.isManualZoomed;
+      window.scrollTo(0, snap.scrollY);
+      this.updateCameraTarget(false);
+      this.requestRender(24);
+    }
+
+    this.savedGallerySnapshot = null;
+    this.refreshVisibleCards();
+    this.publishDiagnostics();
   }
 
   initCommercialUI() {
@@ -191,23 +232,21 @@ class RamazzoniGalleryApp {
         this.switchMode(currentlyCatalog ? '3d' : 'catalog');
       },
       onOpenBag: () => {
-        if (this.productDetails?.isOpen()) {
-          this.productDetails.close();
-        }
         this.shoppingBag.open();
       },
     });
 
     this.productDetails = new ProductDetails({
       container: this.detailsRoot,
-      getSelection: (prod) => this.getSelection(prod),
-      onUpdateSelection: (id, patch) => this.updateSelection(id, patch),
-      onAddToBag: (id) => {
-        this.handleAddToBag(id);
-        this.refreshVisibleCards();
-      },
-      onOpenStateChange: () => {
+      productSelection: this.productSelection,
+      bagStore: this.bagStore,
+      onAddToBag: (id) => this.handleAddToBag(id),
+      onOpenBag: () => this.shoppingBag.open(),
+      onOpenStateChange: (opened) => {
         this.syncModalBodyLock();
+        if (!opened) {
+          this.restoreGalleryFromProductExperience();
+        }
       },
     });
 
@@ -215,25 +254,28 @@ class RamazzoniGalleryApp {
       container: this.bagRoot,
       bagStore: this.bagStore,
       onAnnounce: (msg) => this.announce(msg),
-      onOpenStateChange: () => {
+      onOpenStateChange: (opened) => {
         this.syncModalBodyLock();
+        if (opened) {
+          this.stopRenderLoop();
+        } else if (!this.productDetails?.isOpen()) {
+          this.requestRender(16);
+        }
       },
     });
 
     this.productCard = new ProductCard({
       container: this.desktopCardRoot,
-      getSelection: (prod) => this.getSelection(prod),
-      onUpdateSelection: (id, patch) => this.updateSelection(id, patch),
+      productSelection: this.productSelection,
       onAddToBag: (id) => this.handleAddToBag(id),
-      onOpenDetails: (id) => this.productDetails.open(id),
+      onOpenDetails: (id, btnEl) => this.openProductExperience(id, btnEl),
     });
 
     this.bottomSheet = new BottomSheet({
       container: this.mobileSheetRoot,
-      getSelection: (prod) => this.getSelection(prod),
-      onUpdateSelection: (id, patch) => this.updateSelection(id, patch),
+      productSelection: this.productSelection,
       onAddToBag: (id) => this.handleAddToBag(id),
-      onOpenDetails: (id) => this.productDetails.open(id),
+      onOpenDetails: (id, btnEl) => this.openProductExperience(id, btnEl),
       onExpandedChange: (expanded) => {
         this.isBottomSheetExpanded = expanded;
       },
@@ -241,16 +283,27 @@ class RamazzoniGalleryApp {
 
     this.fallbackCatalog = new FallbackCatalog({
       container: this.fallbackCatalogEl,
-      getSelection: (prod) => this.getSelection(prod),
-      onUpdateSelection: (id, patch) => this.updateSelection(id, patch),
+      productSelection: this.productSelection,
       onAddToBag: (id) => this.handleAddToBag(id),
-      onOpenDetails: (id) => this.productDetails.open(id),
+      onOpenDetails: (id, btnEl) => this.openProductExperience(id, btnEl),
       onReturnTo3D: () => this.switchMode('3d'),
     });
 
     this.stationRail = new StationRail({
       container: this.stationRailEl,
       onSelectStation: (index) => this.navigateToStation(index),
+    });
+
+    // Reage a qualquer mudança de cor, tamanho ou feedback em ProductSelection
+    this.productSelection.subscribe(({ productId, selection, reason }) => {
+      if (reason === 'color' && this.exhibitions) {
+        this.exhibitions.setProductColorVariant(productId, selection.colorId).then(() => {
+          if (!this.productDetails?.isOpen()) {
+            this.requestRender(16);
+          }
+        });
+      }
+      this.refreshVisibleCards();
     });
 
     // Sincroniza contador da sacola no cabeçalho
@@ -264,10 +317,8 @@ class RamazzoniGalleryApp {
       this.header.updateBagCount(snapshot.totalItems);
     });
 
-    // Botões do painel editorial e controles rápidos
     this.editorialPrimaryBtn?.addEventListener('click', () => {
-      const target = this.activeStationIndex === 6 ? 1 : 1;
-      this.navigateToStation(target);
+      this.navigateToStation(1);
     });
 
     this.editorialCatalogBtn?.addEventListener('click', () => {
@@ -323,7 +374,6 @@ class RamazzoniGalleryApp {
       return;
     }
 
-    // Se usuário preferiu catálogo ou URL solicitou catálogo, abre modo catálogo mantendo 3D disponível
     if (forceCatalog || prefState.viewMode === 'catalog') {
       this.switchMode('catalog');
     } else {
@@ -360,12 +410,14 @@ class RamazzoniGalleryApp {
       camera: this.galleryCamera.camera,
       onContextLost: () => {
         this.setStatusBanner(
-          'Contexto WebGL pausado pelo sistema. Sua sacola está preservada; use "Catálogo" no topo se desejar.'
+          'Contexto WebGL pausado pelo sistema. Sua sacola e a Product Experience permanecem operacionais.'
         );
       },
       onContextRestored: () => {
         this.setStatusBanner(null);
-        this.requestRender(30);
+        if (!this.productDetails?.isOpen()) {
+          this.requestRender(30);
+        }
       },
     });
 
@@ -376,11 +428,15 @@ class RamazzoniGalleryApp {
         this.setStatusBanner(
           'Alguma imagem de exposição não pôde ser carregada; consulte o Catálogo para visualização alternativa.'
         );
-        this.requestRender(10);
+        if (!this.productDetails?.isOpen()) {
+          this.requestRender(10);
+        }
       },
       onTextureReady: () => {
         this.galleryRenderer?.requestShadowUpdate();
-        this.requestRender(16);
+        if (!this.productDetails?.isOpen()) {
+          this.requestRender(16);
+        }
       },
     });
 
@@ -398,10 +454,16 @@ class RamazzoniGalleryApp {
     this.applyQualityProfile(activeProfile);
     this.updateCameraTarget(true);
 
-    // Carregamento progressivo das texturas (Estação 01 imediata -> 02..05 em fila)
-    this.exhibitions.loadProgressiveTextures(activeProfile.anisotropy).then(() => {
-      this.requestRender(20);
-    });
+    this.exhibitions
+      .loadProgressiveTextures({
+        profileId: activeProfile.id,
+        anisotropy: activeProfile.anisotropy,
+      })
+      .then(() => {
+        if (!this.productDetails?.isOpen()) {
+          this.requestRender(20);
+        }
+      });
 
     this.scrollController = new ScrollController({
       trackElement: this.scrollTrackEl,
@@ -434,7 +496,7 @@ class RamazzoniGalleryApp {
         this.requestRender(30);
       },
       onFrameActivate: (productId) => {
-        this.productDetails.open(productId);
+        this.openProductExperience(productId, this.canvasEl);
       },
     });
 
@@ -445,12 +507,13 @@ class RamazzoniGalleryApp {
       } else {
         this.fpsMonitor.reset();
         this.fpsMonitor.isActive = true;
-        this.requestRender(20);
+        if (!this.productDetails?.isOpen() && !this.shoppingBag?.isOpen()) {
+          this.requestRender(20);
+        }
       }
     };
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    // Primeiro frame 3D interativo concluído
     this.galleryRenderer.render();
     this.galleryInteractiveMs = Math.round(performance.now() - this.bootTimestamp);
     performance.mark('ramazzoni:gallery-interactive');
@@ -463,8 +526,11 @@ class RamazzoniGalleryApp {
     this.adaptiveResolution?.applyProfile(profile);
     this.galleryRenderer.applyQualityProfile(profile);
     this.assetLoader?.updateAnisotropy(profile.anisotropy);
+    this.exhibitions?.applyQualityProfile(profile);
     this.publishDiagnostics();
-    this.requestRender(12);
+    if (!this.productDetails?.isOpen()) {
+      this.requestRender(12);
+    }
   }
 
   handleViewportChange(vp) {
@@ -472,18 +538,26 @@ class RamazzoniGalleryApp {
       this.galleryCamera.resize(vp.width, vp.height);
       this.adaptiveResolution?.sync();
       this.galleryRenderer.resize(vp.width, vp.height);
-      this.scrollController?.preserveStationOnResize();
-      this.updateCameraTarget(true);
-      this.requestRender(18);
+      if (!this.productDetails?.isOpen()) {
+        this.scrollController?.preserveStationOnResize();
+        this.updateCameraTarget(true);
+        this.requestRender(18);
+      }
     }
     this.refreshVisibleCards();
+    if (this.productDetails?.isOpen()) {
+      this.productDetails.renderPreservingScroll();
+    }
     this.publishDiagnostics();
   }
 
   updateCameraTarget(immediate = false) {
     if (!this.galleryCamera || !this.mobileCameraProfile || !this.desktopCameraProfile) return;
     const vp = this.breakpoints.getState();
-    const effectiveZoom = this.isManualZoomed || (vp.isDesktop && this.isHoverZoomed);
+    const effectiveZoom =
+      this.isOpeningProductTransition ||
+      this.isManualZoomed ||
+      (vp.isDesktop && this.isHoverZoomed);
     const cameraDriver = vp.isMobile ? this.mobileCameraProfile : this.desktopCameraProfile;
     const pose = cameraDriver.evaluateProgress(this.continuousProgress, vp, effectiveZoom);
     this.galleryCamera.setTarget(pose, immediate);
@@ -522,7 +596,6 @@ class RamazzoniGalleryApp {
       this.zoomToggleBtn.textContent = this.isManualZoomed ? 'Recuar vista' : 'Aproximar peça';
     }
 
-    // Painel editorial visível nas estações 00 (Entrada) e 06 (Encerramento)
     if (this.editorialPanelEl) {
       if (station.kind === 'intro' || station.kind === 'outro') {
         this.editorialPanelEl.hidden = false;
@@ -595,6 +668,7 @@ class RamazzoniGalleryApp {
   requestRender(extraFrames = 16) {
     if (!this.webglOperational || document.hidden) return;
     if (document.body.classList.contains('is-catalog-mode')) return;
+    if (this.productDetails?.isOpen() || this.shoppingBag?.isOpen()) return;
 
     this.settleFramesRemaining = Math.max(this.settleFramesRemaining, extraFrames);
     if (this.rafId === null) {
@@ -612,7 +686,13 @@ class RamazzoniGalleryApp {
 
   tick(nowMs) {
     this.rafId = null;
-    if (!this.webglOperational || document.hidden || document.body.classList.contains('is-catalog-mode')) {
+    if (
+      !this.webglOperational ||
+      document.hidden ||
+      document.body.classList.contains('is-catalog-mode') ||
+      this.productDetails?.isOpen() ||
+      this.shoppingBag?.isOpen()
+    ) {
       return;
     }
 
@@ -640,6 +720,8 @@ class RamazzoniGalleryApp {
     window.__RAMAZZONI_DIAGNOSTICS__ = Object.freeze({
       webglOperational: this.webglOperational,
       catalogMode: document.body.classList.contains('is-catalog-mode'),
+      productExperienceOpen: this.productDetails?.isOpen() || false,
+      renderLoopActive: this.rafId !== null,
       activeStation: this.activeStationIndex,
       viewport: this.breakpoints?.getState() || null,
       qualityProfile: this.qualityManager?.getProfile()?.id || 'none',

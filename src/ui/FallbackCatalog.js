@@ -1,19 +1,22 @@
-import { BRAND_INFO, PRODUCTS, STATIONS } from '../data/products.js';
+import {
+  BRAND_INFO,
+  PRODUCTS,
+  STATIONS,
+  getExhibitionMediaForColor,
+} from '../data/products.js';
 import { formatCentsToBRL } from '../utils/Formatters.js';
-import { buildVariantControlsDOM } from './ProductCard.js';
+import { buildCardCommercialControlsDOM } from './ProductCard.js';
 
 export class FallbackCatalog {
   constructor({
     container,
-    getSelection,
-    onUpdateSelection,
+    productSelection,
     onAddToBag,
     onOpenDetails,
     onReturnTo3D,
   }) {
     this.container = container;
-    this.getSelection = getSelection;
-    this.onUpdateSelection = onUpdateSelection;
+    this.productSelection = productSelection;
     this.onAddToBag = onAddToBag;
     this.onOpenDetails = onOpenDetails;
     this.onReturnTo3D = onReturnTo3D;
@@ -42,7 +45,6 @@ export class FallbackCatalog {
     const wrapper = document.createElement('div');
     wrapper.className = 'catalog-container';
 
-    // Cabeçalho editorial com vista pré-renderizada da galeria de arcos
     const hero = document.createElement('header');
     hero.className = 'catalog-hero';
 
@@ -68,7 +70,7 @@ export class FallbackCatalog {
     introText.className = 'editorial-description';
     introText.textContent =
       this.reasonMessage ||
-      'Navegue por todas as cinco exposições da galeria em leitura linear acessível, com seleção completa de variantes, guia de medidas e sacola demonstrativa.';
+      'Navegue por todas as cinco exposições da galeria em leitura linear acessível, com seleção de variantes, Product Experience completa e sacola compartilhada.';
 
     hero.append(heroBanner, kicker, title, subtitle, introText);
 
@@ -83,22 +85,38 @@ export class FallbackCatalog {
 
     wrapper.appendChild(hero);
 
-    // Grade das 5 exposições comerciais
     const grid = document.createElement('div');
     grid.className = 'catalog-grid';
 
     for (const product of PRODUCTS) {
+      const selection = this.productSelection.get(product);
+      const primaryMedia = getExhibitionMediaForColor(product, selection.colorId);
+
       const card = document.createElement('article');
       card.className = 'catalog-item-card';
 
-      const media = document.createElement('div');
-      media.className = 'catalog-item-media';
+      const mediaBox = document.createElement('div');
+      mediaBox.className = 'catalog-item-media';
 
-      const img = document.createElement('img');
-      img.src = product.images[0].src;
-      img.alt = product.images[0].alt;
-      img.loading = 'lazy';
-      media.appendChild(img);
+      if (primaryMedia) {
+        const picture = document.createElement('picture');
+        if (primaryMedia.srcsetWebp) {
+          const source = document.createElement('source');
+          source.type = 'image/webp';
+          source.srcset = primaryMedia.srcsetWebp;
+          source.sizes = '(min-width: 960px) 360px, 92vw';
+          picture.appendChild(source);
+        }
+        const img = document.createElement('img');
+        img.src = primaryMedia.fallbackSrc;
+        img.alt = primaryMedia.alt;
+        img.width = primaryMedia.width || 765;
+        img.height = primaryMedia.height || 1024;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        picture.appendChild(img);
+        mediaBox.appendChild(picture);
+      }
 
       const content = document.createElement('div');
       content.className = 'catalog-item-content';
@@ -135,33 +153,22 @@ export class FallbackCatalog {
       desc.className = 'product-card-desc';
       desc.textContent = product.shortDescription;
 
-      const selection = this.getSelection(product);
-      const controls = buildVariantControlsDOM({
+      const controls = buildCardCommercialControlsDOM({
         product,
         selection,
-        onSelectColor: (colorId) => {
-          this.onUpdateSelection(product.id, { colorId, feedbackMessage: null });
-          this.render();
-        },
-        onSelectSize: (size) => {
-          this.onUpdateSelection(product.id, { size, feedbackMessage: null });
-          this.render();
-        },
-        onAddToBag: () => {
-          this.onAddToBag(product.id);
-          this.render();
-        },
-        onOpenDetails: this.onOpenDetails,
+        onSelectColor: (colorId) => this.productSelection.selectColor(product.id, colorId),
+        onSelectSize: (size) => this.productSelection.selectSize(product.id, size),
+        onAddToBag: (id) => this.onAddToBag(id),
+        onOpenDetails: (id, btnEl) => this.onOpenDetails(id, btnEl),
       });
 
       content.append(itemKicker, itemTitle, priceRow, desc, controls);
-      card.append(media, content);
+      card.append(mediaBox, content);
       grid.appendChild(card);
     }
 
     wrapper.appendChild(grid);
 
-    // Encerramento institucional (Estação 06 equivalente)
     const outroStation = STATIONS[6];
     const story = document.createElement('section');
     story.className = 'catalog-story';

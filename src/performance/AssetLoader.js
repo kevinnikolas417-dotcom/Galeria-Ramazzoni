@@ -10,6 +10,10 @@ export class AssetLoader {
   }
 
   loadProductTexture(url, { anisotropy = 2, label = 'Peça Ramazzoni' } = {}) {
+    if (!url) {
+      return Promise.resolve(this.createRecoverableTexture(label));
+    }
+
     if (this.cache.has(url)) {
       return Promise.resolve(this.cache.get(url));
     }
@@ -22,7 +26,7 @@ export class AssetLoader {
             texture.dispose();
             return;
           }
-          // Preserva fidelidade cromática comercial exata (Seção 3)
+          // sRGB sem dupla correção gama — preserva fidelidade cromática comercial (Guia Fotográfico Seção 9)
           texture.colorSpace = THREE.SRGBColorSpace;
           texture.anisotropy = anisotropy;
           texture.generateMipmaps = true;
@@ -49,31 +53,12 @@ export class AssetLoader {
     });
   }
 
-  preloadQueue(items, anisotropy = 2) {
-    let chain = Promise.resolve();
-    for (const item of items) {
-      chain = chain.then(
-        () =>
-          new Promise((resolve) => {
-            const schedule =
-              typeof window !== 'undefined' && 'requestIdleCallback' in window
-                ? (cb) => window.requestIdleCallback(cb, { timeout: 600 })
-                : (cb) => window.setTimeout(cb, 90);
-
-            schedule(() => {
-              if (this.disposed) {
-                resolve();
-                return;
-              }
-              this.loadProductTexture(item.url, {
-                anisotropy,
-                label: item.label,
-              }).then(() => resolve());
-            });
-          })
-      );
-    }
-    return chain;
+  evictTexture(url, activeTexturesSet = new Set()) {
+    if (!url || !this.cache.has(url)) return;
+    const tex = this.cache.get(url);
+    if (activeTexturesSet.has(tex)) return;
+    tex.dispose();
+    this.cache.delete(url);
   }
 
   updateAnisotropy(level) {
@@ -85,22 +70,22 @@ export class AssetLoader {
 
   createRecoverableTexture(label) {
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
+    canvas.width = 480;
     canvas.height = 640;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = '#f2ede4';
-      ctx.fillRect(0, 0, 512, 640);
-      ctx.strokeStyle = '#c8a45d';
+      ctx.fillStyle = '#F1EDE5';
+      ctx.fillRect(0, 0, 480, 640);
+      ctx.strokeStyle = '#B58A3A';
       ctx.lineWidth = 4;
-      ctx.strokeRect(20, 20, 472, 600);
-      ctx.fillStyle = '#181512';
-      ctx.font = '600 20px Georgia, serif';
+      ctx.strokeRect(20, 20, 440, 600);
+      ctx.fillStyle = '#191817';
+      ctx.font = '500 20px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText(label, 256, 300);
+      ctx.fillText(label, 240, 300);
       ctx.fillStyle = '#6c5d4e';
       ctx.font = '14px sans-serif';
-      ctx.fillText('Imagem indisponível — consulte o catálogo', 256, 336);
+      ctx.fillText('Fotografia indisponível nesta variante', 240, 336);
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
