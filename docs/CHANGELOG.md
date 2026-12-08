@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.8.0] - 2026-12-08
+
+### Adicionado (Fase 6 — publicação, arquivamento, projeções públicas e integração do catálogo)
+- Migração `20261208000009_publication_projection.sql`: `public_catalog` passa a incluir `derivatives` (largura, altura, formato, caminho) em cada foto aprovada; `publish_image`/`unpublish_image` reconstroem a vitrine de produto já publicado na mesma transação (a loja nunca aponta para arquivo removido); recusa despublicar a última foto aprovada de uma cor ativa de produto publicado (`color_would_lose_photo`).
+- `services/admin-api/src/publication.js`: `POST /api/admin/revisions/:id/submit` (equipe), `.../return`, `.../publish` e `POST /api/admin/products/:id/archive` (somente administrador). Falha de validação devolve só códigos conhecidos (`publish_validation_failed` + lista de pendências); estados inválidos viram 409; nada do banco vaza. Limite `ADMIN_RL_PUBLISH_USER`.
+- `apps/admin`: seção "Publicação" (estado, enviar para revisão, devolver, publicar/republicar, arquivar com segunda confirmação, lista de pendências em português).
+- `apps/storefront/src/data/CatalogService.js`: lê `public_gallery` e `public_catalog` com a chave publicável (somente leitura, `credentials: omit`, timeout 2,5 s) e troca, por estação, o produto demonstrativo pelo publicado. Valida e descarta dado inválido (preço nulo, cor sem foto, caminho fora do padrão, foto sem texto alternativo). Sem as variáveis `VITE_SUPABASE_URL`/`VITE_SUPABASE_PUBLISHABLE_KEY` ou com qualquer falha, a loja segue com o catálogo embutido. Tabela de medidas genérica em `SizeGuide`; texturas com `crossOrigin='anonymous'`; CSP da pré-visualização libera só a origem do Supabase configurada.
+- Testes: 7 unitários do BFF (total 67), 6 da loja (total 16), pgTAP 174 (+18), `tests/e2e-publication.mjs` com 49 verificações no Supabase local (rascunho não vaza, publicar → loja lê sem rebuild, republicar, arquivar, RPCs negadas a anônimo e editor).
+
+### Notas
+- Alterações de preço, disponibilidade e estoque chegam à vitrine ao **republicar**. Foto aprovada/despublicada atualiza a vitrine sozinha.
+- A associação produto ↔ estação da galeria (`set_exhibition`) ainda é feita por RPC; a tela de configuração das estações é a Fase 7.
+
 ## [0.7.0] - 2026-12-08
 
 ### Adicionado (Fase 5 — upload, processamento, ordenação e publicação de mídias)
@@ -11,7 +24,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 - `apps/admin`: seção "Fotos" com envio, miniaturas, texto alternativo, ordem e aprovar/despublicar (só administrador).
 - Dependência nova: `sharp` 0.35.6 (fixada; só no `services/admin-api`; 0 vulnerabilidades no `npm audit`).
 - Testes: 18 unitários novos (total 60), 26 asserções pgTAP novas (total 156) e `tests/e2e-media.mjs` com 34 verificações no Supabase local, incluindo ataques diretos ao Storage com token de editor.
-- A projeção pública (`public_catalog`) ainda não inclui `derivatives`: entra na Fase 6, junto da integração do catálogo.
+- (Resolvido na 0.8.0: a projeção pública passou a incluir `derivatives`.)
 
 ## [0.6.0] - 2026-12-08
 

@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { mediaSection } from './media.js';
+import { publicationSection } from './publication.js';
 import { MESSAGES, el, messageFor } from './ui.js';
 
 // Catálogo (Fase 4): lista, rascunho, variantes e — somente para administrador — preço, disponibilidade e
@@ -84,6 +85,7 @@ export function showCatalog({ role, onLogout, onSessionLost }) {
     const reload = () => detail(id);
 
     const nodes = [header(`${product.slug} · ${STATUS[product.status] ?? product.status}`, back), error];
+    nodes.push(publicationSection({ productId: id, product, revision, isAdmin, guard, error, reload }));
     nodes.push(revision && revision.state === 'draft' ? revisionForm(id, revision, error) : newRevisionBox(id, revision, error, reload));
     nodes.push(el('h3', { text: 'Variantes' }));
     if (!variants.length) nodes.push(el('p', { class: 'muted', text: 'Sem variantes.' }));

@@ -39,7 +39,32 @@ export class SizeGuide {
         panel.appendChild(guidance);
       }
 
-      if (Array.isArray(product.sizeGuide) && product.sizeGuide.length > 0) {
+      if (product.sizeGuideTable && Array.isArray(product.sizeGuideTable.columns)) {
+        const table = document.createElement('table');
+        table.className = 'pe-size-table';
+        const headRow = document.createElement('tr');
+        for (const col of product.sizeGuideTable.columns) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = col.label;
+          headRow.appendChild(th);
+        }
+        const thead = document.createElement('thead');
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        for (const row of product.sizeGuideTable.rows) {
+          const tr = document.createElement('tr');
+          for (const col of product.sizeGuideTable.columns) {
+            const td = document.createElement('td');
+            td.textContent = row[col.key] ?? '';
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        panel.appendChild(table);
+      } else if (Array.isArray(product.sizeGuide) && product.sizeGuide.length > 0) {
         const table = document.createElement('table');
         table.className = 'pe-size-table';
 

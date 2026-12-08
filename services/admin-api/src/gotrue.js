@@ -3,10 +3,12 @@
 // RLS e o nível de garantia (aal) continuam valendo no banco.
 
 export class UpstreamError extends Error {
-  constructor(status, code) {
+  constructor(status, code, detail = null, msg = null) {
     super(`upstream_${status}_${code ?? ''}`);
     this.status = status; // 0 = falha de rede/timeout
     this.code = code ?? null;
+    this.msg = msg; // mensagem curta das RPCs (ex.: product_archived); só usada contra lista fixa
+    this.detail = detail; // só PostgREST `details` (códigos de validação das RPCs); nunca devolvido cru ao cliente
   }
 }
 
@@ -65,7 +67,7 @@ export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, storageTi
     }
     if (!res.ok) {
       const code = data?.error_code ?? data?.code ?? data?.error ?? null;
-      throw new UpstreamError(res.status, typeof code === 'string' ? code : null);
+      throw new UpstreamError(res.status, typeof code === 'string' ? code : null, typeof data?.details === 'string' ? data.details : null, typeof data?.message === 'string' ? data.message.slice(0, 80) : null);
     }
     return data;
   }

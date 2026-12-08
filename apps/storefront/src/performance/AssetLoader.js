@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export class AssetLoader {
   constructor({ onAssetError = null, onTextureReady = null } = {}) {
     this.textureLoader = new THREE.TextureLoader();
+    this.textureLoader.setCrossOrigin('anonymous'); // fotos publicadas vêm do Storage público (CORS aberto para leitura)
     this.cache = new Map();
     this.disposed = false;
     this.onAssetError = onAssetError;

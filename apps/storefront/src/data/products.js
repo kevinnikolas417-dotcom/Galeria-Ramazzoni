@@ -246,7 +246,7 @@ const CANGURU_COLORS = [
   },
 ];
 
-export const PRODUCTS = Object.freeze([
+export const PRODUCTS = [
   {
     id: 'rmz-01-moletom-gola',
     stationIndex: 1,
@@ -573,7 +573,20 @@ export const PRODUCTS = Object.freeze([
     approvedLinks: [],
     gallerySide: 'left',
   },
-]);
+];
+
+// Substitui, por estação, o produto estático pelo publicado (Fase 6). Chamar ANTES de montar a interface.
+export function applyRemoteProducts(byStation) {
+  let applied = 0;
+  for (const [station, product] of Object.entries(byStation ?? {})) {
+    const idx = PRODUCTS.findIndex((item) => item.stationIndex === Number(station));
+    if (idx >= 0 && product) {
+      PRODUCTS[idx] = Object.freeze(product);
+      applied += 1;
+    }
+  }
+  return applied;
+}
 
 export function getProductById(productId) {
   return PRODUCTS.find((item) => item.id === productId) || null;

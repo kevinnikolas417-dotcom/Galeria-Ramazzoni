@@ -3,7 +3,10 @@ import {
   getProductById,
   getProductByStation,
   getStationByIndex,
+  PRODUCTS,
+  applyRemoteProducts,
 } from './data/products.js';
+import { loadRemoteCatalog } from './data/CatalogService.js';
 import { BagStore } from './state/BagStore.js';
 import { Preferences } from './state/Preferences.js';
 import { ProductSelection } from './state/ProductSelection.js';
@@ -731,7 +734,17 @@ class RamazzoniGalleryApp {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+// Catálogo publicado (Fase 6): se o Supabase estiver configurado, estações com produto publicado
+// substituem o conteúdo demonstrativo. Sem configuração ou com falha, a loja segue com o catálogo embutido.
+async function bootstrap() {
   performance.mark('ramazzoni:dom-ready');
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (supabaseUrl && publishableKey) {
+    const remote = await loadRemoteCatalog({ supabaseUrl, publishableKey, baseProducts: [...PRODUCTS] });
+    applyRemoteProducts(remote);
+  }
   new RamazzoniGalleryApp();
-});
+}
+
+window.addEventListener('DOMContentLoaded', bootstrap);

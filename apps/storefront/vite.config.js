@@ -1,6 +1,10 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Origem do Supabase (pública por natureza) liberada na CSP apenas para leitura do catálogo e das fotos.
+  const supabase = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL?.replace(/\/+$/, '') ?? '';
+  const extra = /^https?:\/\/[^\s/;]+$/.test(supabase) ? ` ${supabase}` : '';
+  return {
   publicDir: 'public',
   server: {
     host: '127.0.0.1',
@@ -21,7 +25,7 @@ export default defineConfig({
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       'Content-Security-Policy-Report-Only':
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+        `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:${extra}; font-src 'self'; connect-src 'self'${extra}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
     },
   },
   build: {
@@ -40,4 +44,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });

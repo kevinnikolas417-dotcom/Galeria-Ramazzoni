@@ -40,3 +40,6 @@ select { min-height: 44px; }
 .badge.ok { border-color: var(--gold); color: var(--gold); }
 input[type="file"] { padding: .5rem; min-height: 44px; }
 @media (max-width: 30rem) { .photo { flex-direction: column; } }
+.problems { margin: .5rem 0 0; padding-left: 1.25rem; color: var(--danger, #8a1f1f); }
+.problems:empty { display: none; }
+[hidden] { display: none !important; }

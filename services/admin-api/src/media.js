@@ -31,6 +31,7 @@ function dataError(e) {
   if (e.status === 404 || e.code === 'P0002') return new HttpError(404, 'not_found');
   if (e.status === 409 || e.code === '23505') return new HttpError(409, 'conflict');
   if (e.status === 413) return new HttpError(413, 'payload_too_large');
+  if (e.code === '22023' && e.msg === 'color_would_lose_photo') return new HttpError(409, 'color_would_lose_photo');
   if (e.code === '23503') return new HttpError(422, 'invalid_reference');
   if (e.status === 400 || e.status === 422) return new HttpError(422, 'validation_failed');
   return new HttpError(502, 'upstream_unavailable');
