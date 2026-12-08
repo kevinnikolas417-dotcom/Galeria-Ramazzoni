@@ -19,6 +19,7 @@ export const MESSAGES = {
   revision_superseded: 'Esta revisão foi substituída por outra mais nova.',
   invalid_state: 'A revisão não está no estado necessário para esta ação.',
   color_would_lose_photo: 'Esta é a última foto aprovada de uma cor ativa de produto publicado. Aprove outra foto antes, ou arquive o produto.',
+  cannot_change_own_role: 'Você não pode alterar o próprio perfil nem se bloquear.',
   not_published: 'Esta foto ainda não está publicada.',
   conflict: 'Registro duplicado (slug ou SKU já existe).',
   not_editable: 'Este item não pode mais ser editado (já publicado).',

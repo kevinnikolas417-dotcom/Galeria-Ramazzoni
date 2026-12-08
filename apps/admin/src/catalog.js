@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { mediaSection } from './media.js';
+import { auditView, stationsView, usersView } from './operations.js';
 import { publicationSection } from './publication.js';
 import { MESSAGES, el, messageFor } from './ui.js';
 
@@ -29,6 +30,14 @@ export function showCatalog({ role, onLogout, onSessionLost }) {
     if (res.status === 401 || res.status === 403 && res.data?.error === 'forbidden') { onSessionLost(); return true; }
     return false;
   };
+  const nav = () => {
+    const items = [['Produtos', list], ['Estações', stations], ...(isAdmin ? [['Usuários', users], ['Auditoria', audit]] : [])];
+    return el('nav', { class: 'row', 'aria-label': 'Seções' }, ...items.map(([label, fn]) => {
+      const b = el('button', { type: 'button', class: 'secondary', text: label });
+      b.addEventListener('click', fn);
+      return b;
+    }));
+  };
   const header = (title, ...extra) => el('div', { class: 'bar' },
     el('h2', { text: title }),
     el('span', { class: 'muted', text: isAdmin ? 'Administrador' : 'Editor' }),
@@ -36,10 +45,18 @@ export function showCatalog({ role, onLogout, onSessionLost }) {
     (() => { const b = el('button', { type: 'button', class: 'secondary', text: 'Sair' }); b.addEventListener('click', onLogout); return b; })());
   const frame = (...nodes) => app.replaceChildren(el('h1', { class: 'brand', text: 'RAMAZZONI ' }, el('span', { text: 'Administração' })), ...nodes);
 
+  const section = (title, view, reload) => {
+    const error = el('p', { class: 'error', role: 'alert' });
+    frame(header(title), nav(), error, ...view({ error, guard, isAdmin, reload }));
+  };
+  function stations() { section('Estações da galeria', stationsView, stations); }
+  function users() { section('Usuários', usersView, users); }
+  function audit() { section('Auditoria', auditView, audit); }
+
   async function list() {
     const error = el('p', { class: 'error', role: 'alert' });
     const ul = el('ul', { class: 'items' });
-    frame(header('Produtos'), error, ul, createForm(error));
+    frame(header('Produtos'), nav(), error, ul, createForm(error));
     const res = await api('GET', '/api/admin/products');
     if (guard(res)) return;
     if (!res.ok) { error.textContent = messageFor(res); return; }

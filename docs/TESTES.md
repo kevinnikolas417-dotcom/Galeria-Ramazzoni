@@ -119,3 +119,10 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 - **Navegador:** painel mostra as pendências, publica e republica; bloqueia despublicar a última foto; arquivar exige confirmação. A loja (`vite` com `.env.local`) buscou `public_gallery`/`public_catalog` (200) e a imagem publicada (200) sem erro de console.
 - **Achados na execução:** (1) fixture antigo de pgTAP aprova imagem sem `derivatives`, então a projeção não exige o campo (o adaptador da loja descarta a foto); (2) meu cleanup do e2e apagou as 5 linhas de estação do seed — corrigido para restaurar só as estações usadas.
 - **Limitações:** ainda não há tela de estações (Fase 7); pagamento/frete/trocas não vêm da projeção (ficam nulos); preço/estoque exigem republicar; se uma cor publicada ficar sem foto utilizável, a loja mantém o produto demonstrativo daquela estação; não medido em navegador móvel real nem sob carga.
+
+## Fase 7 — Estações, usuários e auditoria — EXECUTADO LOCALMENTE (modo enxuto)
+
+- **pgTAP 187/187** (`staff_listing.test.sql`); **unitários 71/71**; **e2e-operations 27/27** no Supabase local; e2e anteriores (21, 37, 34, 49), testes da loja (16) e builds seguem verdes.
+- Cobertura: papéis em todas as rotas, validação de estação/cor, produto não publicado não aparece na loja, não rebaixar a si mesmo, bloqueio derruba sessão aberta, auditoria registra e pagina, ataques diretos com token de editor aal2 negados.
+- **Não validado no navegador** (decisão de economia): as telas de Estações, Usuários e Auditoria foram só compiladas (build) e revisadas; falta conferência visual/mobile (Fase 8).
+- **Limitações:** sem criação/convite de usuários; sem recuperação de senha/MFA; auditoria mostra ids curtos dos atores (não e-mail); estações fixas em 5.

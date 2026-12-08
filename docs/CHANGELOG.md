@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.9.0] - 2026-12-08
+
+### Adicionado (Fase 7 — estações, usuários e auditoria)
+- Migração `20261208000010_staff_listing.sql`: RPC `list_staff()` (somente administrador com MFA) devolve id, e-mail, perfil, ativo e último acesso; o e-mail não é exposto de outra forma.
+- `services/admin-api/src/operations.js`: `GET /api/admin/stations` (equipe), `PUT /api/admin/stations/:n` (administrador; exige cor ativa existente no produto; informa se a loja realmente exibe a estação), `GET /api/admin/users`, `PUT /api/admin/users/:id/role` (não permite alterar o próprio perfil), `GET /api/admin/audit` (somente leitura, cursor, filtro por ação, sem o campo `changes`).
+- `apps/admin`: navegação Produtos/Estações/Usuários/Auditoria; editor só vê as estações (leitura). Usuário bloqueado perde acesso na próxima requisição (releitura de perfil já existente).
+- Testes: 4 unitários (total 71), pgTAP 187 (+13), `tests/e2e-operations.mjs` com 27 verificações (inclui ataques diretos de editor: auditoria, estações, auto-promoção, RPCs).
+- Não coberto: criar contas pelo painel (exige chave de serviço, que o BFF não usa).
 ## [0.8.0] - 2026-12-08
 
 ### Adicionado (Fase 6 — publicação, arquivamento, projeções públicas e integração do catálogo)
