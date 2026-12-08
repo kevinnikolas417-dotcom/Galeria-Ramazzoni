@@ -327,7 +327,7 @@ Aplicar integralmente as seções de segurança do documento mestre. O painel ro
 - Preservar o carregamento progressivo e os quatro níveis de qualidade adaptativa da galeria. A qualidade reduzida do WebGL não deve limitar permanentemente a nitidez das fotos comerciais.
 - Pausar renderização 3D e animações de câmera quando o painel estiver aberto, exceto durante transições necessárias; retomar corretamente ao fechar.
 - Carregar mídias por demanda, limitar pré-carregamento, descartar recursos sem uso e tratar falhas de rede sem perder variante ou sacola.
-- Metas do site: LCP ≤ 2,5 s, INP ≤ 2,5 s/200 ms e CLS ≤ 0,1, conforme documento mestre; metas, não resultados garantidos. Medir também tempo de abertura do painel, carregamento da primeira foto e zoom em rede limitada.
+- Metas do site: LCP ≤ 2,5 s, INP ≤ 200 ms e CLS ≤ 0,1, conforme documento mestre; metas, não resultados garantidos. Medir também tempo de abertura do painel, carregamento da primeira foto e zoom em rede limitada.
 - Objetivo WCAG 2.2 AA: elementos semânticos, contraste, foco visível, textos alternativos, labels de cor e tamanho, seleção perceptível sem depender apenas de cor.
 - Para painel modal, usar semântica de diálogo, foco inicial apropriado, contenção de foco, fundo inerte e retorno de foco ao fechar. Escape fecha primeiro a ampliação, depois o painel.
 - Accordions com `aria-expanded`, controles de mídia acessíveis por teclado e anúncio discreto de alterações na sacola, sem anunciar cada frame ou movimento de câmera.
