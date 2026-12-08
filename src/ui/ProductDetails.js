@@ -67,8 +67,13 @@ export class ProductDetails {
       },
     });
 
-    this.unsubSelection = this.productSelection.subscribe(({ productId }) => {
+    this.unsubSelection = this.productSelection.subscribe(({ productId, selection, reason }) => {
       if (this.isOpen() && productId === this.activeProductId && !this.lightbox.isOpen()) {
+        // Quando apenas a foto ativa muda, faz crossfade suave in-place sem recriar o DOM do painel
+        if (reason === 'media') {
+          const handled = this.productMedia.updateActiveIndex(selection.activeMediaIndex);
+          if (handled) return;
+        }
         this.renderPreservingScroll();
       }
     });

@@ -2,6 +2,11 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.2.1] - 2026-12-08
+
+### Melhorado
+- Transição editorial suave entre fotografias em `ProductMedia.js`, `ProductLightbox.js`, `ProductDetails.js` e `product-experience.css`: atualização in-place sem recriar o DOM do painel, pré-decodificação GPU (`img.decode()`), pré-aquecimento das fotos adjacentes e crossfade direcional suave (`420 ms` com `cubic-bezier(0.22, 1, 0.36, 1)`), respeitando `prefers-reduced-motion`.
+
 ## [0.2.0] - 2026-12-08
 
 ### Adicionado

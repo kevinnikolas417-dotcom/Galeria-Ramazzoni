@@ -8,10 +8,14 @@ export class ProductLightbox {
     this.onClose = onClose;
 
     this.rootEl = null;
+    this.stageEl = null;
+    this.counterEl = null;
+    this.zoomBtnEl = null;
     this.mediaList = [];
     this.activeIndex = 0;
     this.isZoomed = false;
     this.returnFocusEl = null;
+    this.transitionToken = 0;
   }
 
   isOpen() {
@@ -24,6 +28,7 @@ export class ProductLightbox {
     this.activeIndex = Math.max(0, Math.min(mediaList.length - 1, activeIndex || 0));
     this.isZoomed = false;
     this.returnFocusEl = returnFocusEl || document.activeElement;
+    this.transitionToken += 1;
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'pe-lightbox';
@@ -32,13 +37,16 @@ export class ProductLightbox {
     this.rootEl.setAttribute('aria-label', 'Fotografia ampliada do produto');
 
     container.appendChild(this.rootEl);
-    this.render(true);
+    this.buildShell(true);
   }
 
   close() {
     if (!this.rootEl) return;
     const el = this.rootEl;
     this.rootEl = null;
+    this.stageEl = null;
+    this.counterEl = null;
+    this.zoomBtnEl = null;
     this.isZoomed = false;
     el.remove();
 
@@ -50,15 +58,98 @@ export class ProductLightbox {
     }
   }
 
+  toggleZoom() {
+    if (!this.stageEl || !this.zoomBtnEl) return;
+    this.isZoomed = !this.isZoomed;
+    this.stageEl.classList.toggle('is-zoomed', this.isZoomed);
+    this.zoomBtnEl.setAttribute('aria-pressed', this.isZoomed ? 'true' : 'false');
+    this.zoomBtnEl.textContent = this.isZoomed ? 'Ajustar à tela (1×)' : 'Zoom 2×';
+  }
+
   step(delta) {
-    if (this.mediaList.length <= 1) return;
+    if (this.mediaList.length <= 1 || !this.stageEl) return;
     const total = this.mediaList.length;
     this.activeIndex = (this.activeIndex + delta + total) % total;
-    this.isZoomed = false;
+
+    if (this.isZoomed) {
+      this.toggleZoom();
+    }
+
     if (typeof this.onIndexChange === 'function') {
       this.onIndexChange(this.activeIndex);
     }
-    this.render(false);
+
+    const currentMedia = this.mediaList[this.activeIndex];
+    if (this.counterEl) {
+      this.counterEl.textContent = `${formatCounter(this.activeIndex, total)} · ${
+        currentMedia.roleLabel || 'Fotografia'
+      }`;
+    }
+
+    this.transitionImage(currentMedia, delta >= 0 ? 1 : -1);
+  }
+
+  transitionImage(media, direction = 1) {
+    if (!this.stageEl) return;
+    this.transitionToken += 1;
+    const token = this.transitionToken;
+
+    const incomingWrap = document.createElement('div');
+    incomingWrap.className = `pe-lightbox-layer ${
+      direction >= 0 ? 'is-from-next' : 'is-from-prev'
+    }`;
+
+    const img = this.createLightboxImg(media);
+    incomingWrap.appendChild(img);
+
+    const prevLayers = Array.from(
+      this.stageEl.querySelectorAll('.pe-lightbox-layer')
+    );
+    this.stageEl.appendChild(incomingWrap);
+
+    const reveal = () => {
+      if (token !== this.transitionToken) {
+        incomingWrap.remove();
+        return;
+      }
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (token !== this.transitionToken) {
+            incomingWrap.remove();
+            return;
+          }
+          incomingWrap.classList.add('is-visible');
+          for (const old of prevLayers) {
+            old.classList.add('is-leaving');
+          }
+          window.setTimeout(() => {
+            for (const old of prevLayers) {
+              if (old.parentNode === this.stageEl) {
+                old.remove();
+              }
+            }
+          }, 460);
+        });
+      });
+    };
+
+    if (typeof img.decode === 'function') {
+      img.decode().then(reveal, reveal);
+    } else {
+      reveal();
+    }
+  }
+
+  createLightboxImg(media) {
+    const img = document.createElement('img');
+    img.src = media.zoomSrc || media.fallbackSrc;
+    img.alt = media.alt;
+    img.width = media.width || 900;
+    img.height = media.height || 1200;
+    img.decoding = 'async';
+    img.className = 'pe-lightbox-img';
+    img.addEventListener('click', () => this.toggleZoom());
+    return img;
   }
 
   handleKeyDown(event) {
@@ -83,14 +174,13 @@ export class ProductLightbox {
     return false;
   }
 
-  render(focusClose = false) {
+  buildShell(focusClose = false) {
     if (!this.rootEl) return;
     this.rootEl.replaceChildren();
 
     const currentMedia = this.mediaList[this.activeIndex];
     const total = this.mediaList.length;
 
-    // Barra superior do Lightbox
     const topBar = document.createElement('div');
     topBar.className = 'pe-lightbox-bar';
 
@@ -99,6 +189,7 @@ export class ProductLightbox {
     counter.textContent = `${formatCounter(this.activeIndex, total)} · ${
       currentMedia.roleLabel || 'Fotografia'
     }`;
+    this.counterEl = counter;
 
     const controls = document.createElement('div');
     controls.className = 'pe-lightbox-actions';
@@ -106,12 +197,10 @@ export class ProductLightbox {
     const zoomBtn = document.createElement('button');
     zoomBtn.type = 'button';
     zoomBtn.className = 'pe-lightbox-btn';
-    zoomBtn.setAttribute('aria-pressed', this.isZoomed ? 'true' : 'false');
-    zoomBtn.textContent = this.isZoomed ? 'Ajustar à tela (1×)' : 'Zoom 2×';
-    zoomBtn.addEventListener('click', () => {
-      this.isZoomed = !this.isZoomed;
-      this.render(false);
-    });
+    zoomBtn.setAttribute('aria-pressed', 'false');
+    zoomBtn.textContent = 'Zoom 2×';
+    zoomBtn.addEventListener('click', () => this.toggleZoom());
+    this.zoomBtnEl = zoomBtn;
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -123,28 +212,15 @@ export class ProductLightbox {
     controls.append(zoomBtn, closeBtn);
     topBar.append(counter, controls);
 
-    // Palco central com suporte a scroll/pinça nativos
     const stage = document.createElement('div');
     stage.className = 'pe-lightbox-stage';
-    if (this.isZoomed) {
-      stage.classList.add('is-zoomed');
-    }
+    this.stageEl = stage;
 
-    const img = document.createElement('img');
-    // Carrega imagem de alta resolução sob demanda somente quando o lightbox abre (Seção 7)
-    img.src = currentMedia.zoomSrc || currentMedia.fallbackSrc;
-    img.alt = currentMedia.alt;
-    img.width = currentMedia.width || 900;
-    img.height = currentMedia.height || 1200;
-    img.className = 'pe-lightbox-img';
-    img.addEventListener('click', () => {
-      this.isZoomed = !this.isZoomed;
-      this.render(false);
-    });
+    const initialLayer = document.createElement('div');
+    initialLayer.className = 'pe-lightbox-layer is-visible';
+    initialLayer.appendChild(this.createLightboxImg(currentMedia));
+    stage.appendChild(initialLayer);
 
-    stage.appendChild(img);
-
-    // Navegação inferior anterior / próxima
     const navBar = document.createElement('div');
     navBar.className = 'pe-lightbox-nav';
 
@@ -163,7 +239,6 @@ export class ProductLightbox {
     nextBtn.addEventListener('click', () => this.step(1));
 
     navBar.append(prevBtn, nextBtn);
-
     this.rootEl.append(topBar, stage, navBar);
 
     if (focusClose) {
