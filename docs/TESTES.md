@@ -86,3 +86,10 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 - **Sanidade dos testes:** duas mutações manuais de permissão foram reprovadas pela suíte e revertidas.
 - **Limitações:** apenas ambiente local com dados fictícios; sem concorrência (`expected_version`); sem teste via API REST/BFF; sem homologação remota nem revisão de segurança independente.
 - **Critério de avanço (ADMIN_SECURITY §13, Fase 2):** testes SQL de acesso passando — atendido para a cobertura atual.
+
+## Fase 3 — BFF de autenticação — EXECUTADO LOCALMENTE
+
+- **Unitários (`services/admin-api/tests/auth.test.js`):** 26/26 com Supabase simulado: cabeçalhos, anti-enumeração, Origin/CSRF/tipo/tamanho, cookie, aal1 bloqueado, MFA + rotação de sessão, perfil bloqueado cai na hora, limites 429, expiração ociosa/absoluta, refresh, logout, upstream fora (502), modo produção, log sem segredos, validação de config.
+- **Ponta a ponta (`tests/e2e-local.mjs`, manual):** 21/21 contra Supabase local com TOTP RFC 6238 real; usuários descartáveis removidos ao final. O primeiro run revelou o login por e-mail desabilitado no config (ver CHANGELOG) — o simulado não pegava isso.
+- **Navegador:** login → enrolamento → código → sessão ativa → recarregar → sair, validado visualmente.
+- **Limitações:** sessões e limitador em memória (instância única); sem recuperação de senha/MFA; sem revisão de segurança independente; só ambiente local.

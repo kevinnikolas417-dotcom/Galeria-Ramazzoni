@@ -1,24 +1,34 @@
 import { createServer } from 'node:http';
+import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { createGoTrue } from './gotrue.js';
+import { createLogger } from './log.js';
+import { SessionStore } from './sessions.js';
 
-// Esqueleto da Fase 1: somente localhost, apenas /api/health, sem dados nem autenticação.
-const HOST = '127.0.0.1';
-const PORT = Number(process.env.ADMIN_API_PORT) || 3001;
+// Carrega services/admin-api/.env (ignorado pelo Git) quando existir; variáveis já definidas prevalecem.
+try {
+  process.loadEnvFile(new URL('../.env', import.meta.url));
+} catch (e) {
+  if (e?.code !== 'ENOENT') throw e;
+}
 
-const server = createServer((req, res) => {
-  const headers = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  };
-  if (req.method === 'GET' && req.url === '/api/health') {
-    res.writeHead(200, headers);
-    res.end(JSON.stringify({ ok: true }));
-    return;
-  }
-  res.writeHead(404, headers);
-  res.end(JSON.stringify({ error: 'not_found' }));
+const config = loadConfig();
+const log = createLogger();
+const gotrue = createGoTrue({
+  supabaseUrl: config.supabaseUrl,
+  publishableKey: config.publishableKey,
+  timeoutMs: config.upstreamTimeoutMs,
 });
+const sessions = new SessionStore({ idleMs: config.idleMs, maxMs: config.maxMs });
+const handler = createApp({ config, gotrue, log, sessions });
 
-server.listen(PORT, HOST, () => {
-  console.log(`admin-api (esqueleto) em http://${HOST}:${PORT}`);
+const server = createServer(handler);
+server.requestTimeout = 15_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
+
+setInterval(() => sessions.sweep(), 60_000).unref();
+
+server.listen(config.port, config.host, () => {
+  log('admin_api_started', { host: config.host, port: config.port, cookieSecure: config.cookieSecure });
 });

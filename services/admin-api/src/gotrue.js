@@ -1,0 +1,104 @@
+// Cliente mínimo do Supabase Auth (GoTrue) e da Data API, só com `fetch` (sem dependências).
+// Usa exclusivamente a chave publicável. O token do USUÁRIO é propagado nas chamadas, de modo que
+// RLS e o nível de garantia (aal) continuam valendo no banco.
+
+export class UpstreamError extends Error {
+  constructor(status, code) {
+    super(`upstream_${status}_${code ?? ''}`);
+    this.status = status; // 0 = falha de rede/timeout
+    this.code = code ?? null;
+  }
+}
+
+export function decodeJwtClaims(token) {
+  try {
+    const part = String(token).split('.')[1];
+    return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeTokens(body) {
+  const claims = decodeJwtClaims(body?.access_token);
+  if (!claims || typeof claims.sub !== 'string' || typeof body.refresh_token !== 'string') {
+    throw new UpstreamError(502, 'bad_token_response');
+  }
+  const expiresAt = typeof body.expires_at === 'number'
+    ? body.expires_at * 1000
+    : typeof claims.exp === 'number' ? claims.exp * 1000 : 0;
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresAt,
+    userId: claims.sub,
+    aal: claims.aal === 'aal2' ? 'aal2' : 'aal1',
+    factors: Array.isArray(body.user?.factors) ? body.user.factors : [],
+  };
+}
+
+export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl = fetch }) {
+  async function call(path, { method = 'GET', token, body } = {}) {
+    let res;
+    try {
+      res = await fetchImpl(`${supabaseUrl}${path}`, {
+        method,
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${token ?? publishableKey}`,
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new UpstreamError(0, 'network');
+    }
+    let data = null;
+    if (res.status !== 204) {
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+    }
+    if (!res.ok) {
+      const code = data?.error_code ?? data?.code ?? data?.error ?? null;
+      throw new UpstreamError(res.status, typeof code === 'string' ? code : null);
+    }
+    return data;
+  }
+
+  return {
+    async signInWithPassword(email, password) {
+      return normalizeTokens(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
+    },
+    async refresh(refreshToken) {
+      return normalizeTokens(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: refreshToken } }));
+    },
+    async enrollTotp(accessToken, friendlyName) {
+      const d = await call('/auth/v1/factors', { method: 'POST', token: accessToken, body: { factor_type: 'totp', friendly_name: friendlyName } });
+      if (!d?.id || !d?.totp) throw new UpstreamError(502, 'bad_enroll_response');
+      return { factorId: d.id, qrCode: d.totp.qr_code ?? null, secret: d.totp.secret ?? null, uri: d.totp.uri ?? null };
+    },
+    async challenge(accessToken, factorId) {
+      const d = await call(`/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`, { method: 'POST', token: accessToken, body: {} });
+      if (!d?.id) throw new UpstreamError(502, 'bad_challenge_response');
+      return d.id;
+    },
+    async verify(accessToken, factorId, challengeId, code) {
+      return normalizeTokens(await call(`/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, {
+        method: 'POST', token: accessToken, body: { challenge_id: challengeId, code },
+      }));
+    },
+    async logout(accessToken) {
+      await call('/auth/v1/logout?scope=local', { method: 'POST', token: accessToken, body: {} });
+    },
+    // Perfil do próprio usuário (RLS permite ler apenas a própria linha). null = sem perfil.
+    async getOwnProfile(accessToken, userId) {
+      const rows = await call(`/rest/v1/user_roles?select=role,active&user_id=eq.${encodeURIComponent(userId)}`, { token: accessToken });
+      const row = Array.isArray(rows) ? rows[0] : null;
+      return row && typeof row.role === 'string' ? { role: row.role, active: row.active === true } : null;
+    },
+  };
+}

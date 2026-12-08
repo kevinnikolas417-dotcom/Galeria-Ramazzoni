@@ -1,10 +1,14 @@
 {
   "name": "@ramazzoni/admin-api",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "RAMAZZONI — API/BFF administrativa (esqueleto da Fase 1; sem rotas protegidas)",
+  "description": "RAMAZZONI — API/BFF administrativa: login, MFA TOTP, sessões no servidor e CSRF (fase 3)",
   "type": "module",
+  "engines": {
+    "node": ">=20.12.0"
+  },
   "scripts": {
-    "dev": "node src/server.js"
+    "dev": "node src/server.js",
+    "test": "node --test tests/*.test.js"
   }
 }

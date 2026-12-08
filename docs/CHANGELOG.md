@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.5.0] - 2026-12-08
+
+### Adicionado (Fase 3 — BFF de autenticação)
+- `services/admin-api`: login por senha via Supabase Auth, MFA TOTP obrigatório (enrolamento e desafio), sessão opaca em cookie HttpOnly/SameSite=Strict (`__Host-` + Secure em produção), tokens Supabase só no servidor, rotação do id de sessão após login/MFA, CSRF (Origin + Sec-Fetch-Site + JSON + token por sessão), limites de tentativas (IP, conta, sessão), expiração por inatividade (30 min) e absoluta (8 h), revogação imediata (perfil reconferido a cada requisição), respostas genéricas e log de segurança sem dados pessoais.
+- `apps/admin`: telas de login, ativação/verificação de MFA e sessão ativa (DOM sem innerHTML, CSP restritiva).
+- Testes: 26 unitários com Supabase simulado (`npm.cmd test -w services/admin-api`) e 21 verificações ponta a ponta contra o Supabase local com TOTP real (`tests/e2e-local.mjs`, manual).
+- Achado: com `[auth.email] enabled = false` o GoTrue recusa login por senha; corrigido em `config.toml` (cadastro público segue barrado por `enable_signup = false`).
+
 ## [0.4.0] - 2026-12-08
 
 ### Adicionado (Fase 2 — Admin & Security)
