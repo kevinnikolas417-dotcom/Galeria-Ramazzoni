@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [1.0.0-rc.1] - 2026-12-08
+
+### Fase 9 — preparação de produção (NADA foi publicado)
+- BFF: `ADMIN_ENV=production` liga travas — recusa subir sem https, com localhost, com chave de exemplo ou sem `ADMIN_TRUST_PROXY` explícito; chave secreta/`service_role` é recusada em **qualquer** ambiente; encerramento limpo em SIGTERM/SIGINT.
+- `scripts/preflight.mjs` (`npm run preflight`): verificação somente leitura (git limpo, sem segredos, Auth, migrações, variáveis de produção, build e bundle público, `npm audit`, documentos) e lista dos itens que só uma pessoa confirma.
+- `docs/PRODUCAO.md`: arquitetura, variáveis, cabeçalhos/CSP, configuração do Supabase de produção, primeiro administrador, sequência de publicação, fumaça, rollback, operação assistida, limites e checklist de aprovação com autorização expressa.
+- Testes: `production.test.js` (4). Totais: BFF 81, loja 16, pgTAP 187.
+
 ## [0.10.0] - 2026-12-08
 
 ### Fase 8 — testes, segurança, mobile, desempenho e backup

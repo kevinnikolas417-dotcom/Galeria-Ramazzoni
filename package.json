@@ -24,7 +24,8 @@
     "test:api": "npm run test --workspace=@ramazzoni/admin-api",
     "test:db": "supabase test db",
     "test:all": "npm run test && npm run test:api",
-    "backup": "node scripts/backup.mjs backup"
+    "backup": "node scripts/backup.mjs backup",
+    "preflight": "node scripts/preflight.mjs"
   },
   "devDependencies": {
     "supabase": "3.5.0",

@@ -21,6 +21,30 @@ function integer(env, key, fallback, { min = 1, max = 1_000_000 } = {}) {
   return n;
 }
 
+// O BFF usa SOMENTE a chave publicável. Recusa chave secreta/service_role em qualquer ambiente: se ela
+// vazasse pelo código ou por um log, daria acesso total ao banco, contornando RLS.
+function assertNotPrivilegedKey(key) {
+  if (/^sb_secret_/i.test(key)) throw new Error('SUPABASE_PUBLISHABLE_KEY recebeu uma chave secreta; use a chave publicável.');
+  try {
+    const part = key.split('.')[1];
+    const role = part ? JSON.parse(Buffer.from(part, 'base64url').toString('utf8')).role : null;
+    if (role === 'service_role') throw new Error('service_role');
+  } catch (e) {
+    if (e.message === 'service_role') throw new Error('SUPABASE_PUBLISHABLE_KEY recebeu uma chave service_role; use a chave publicável.');
+  }
+}
+
+// ADMIN_ENV=production liga travas que impedem subir com configuração de desenvolvimento por engano.
+function assertProduction(env, supabaseUrl, adminOrigin, publishableKey) {
+  const problems = [];
+  if (supabaseUrl.protocol !== 'https:' || LOOPBACK.has(supabaseUrl.hostname)) problems.push('SUPABASE_URL deve ser https e não pode ser localhost');
+  if (adminOrigin.protocol !== 'https:' || LOOPBACK.has(adminOrigin.hostname)) problems.push('ADMIN_ORIGIN deve ser https e não pode ser localhost');
+  if (/PLACEHOLDER|^$/i.test(publishableKey)) problems.push('SUPABASE_PUBLISHABLE_KEY ainda é o valor de exemplo');
+  if (env.ADMIN_TRUST_PROXY !== 'true' && env.ADMIN_TRUST_PROXY !== 'false') problems.push('defina ADMIN_TRUST_PROXY explicitamente (true só atrás de proxy confiável)');
+  if (env.ADMIN_COOKIE_SECURE === 'false') problems.push('ADMIN_COOKIE_SECURE não pode ser false');
+  if (problems.length) throw new Error(`Configuração de produção inválida: ${problems.join('; ')}.`);
+}
+
 export function loadConfig(env = process.env) {
   const supabaseUrl = new URL(required(env, 'SUPABASE_URL'));
   // Credenciais só trafegam em claro para loopback (desenvolvimento).
@@ -33,6 +57,11 @@ export function loadConfig(env = process.env) {
     throw new Error('ADMIN_ORIGIN deve usar https (http só é aceito em localhost).');
   }
 
+  const publishableKey = required(env, 'SUPABASE_PUBLISHABLE_KEY');
+  assertNotPrivilegedKey(publishableKey);
+  const production = env.ADMIN_ENV === 'production';
+  if (production) assertProduction(env, supabaseUrl, adminOrigin, publishableKey);
+
   const secureByOrigin = adminOrigin.protocol === 'https:';
   const cookieSecure = env.ADMIN_COOKIE_SECURE ? env.ADMIN_COOKIE_SECURE === 'true' : secureByOrigin;
   if (secureByOrigin && !cookieSecure) {
@@ -43,7 +72,8 @@ export function loadConfig(env = process.env) {
     host: env.ADMIN_API_HOST || '127.0.0.1',
     port: integer(env, 'ADMIN_API_PORT', 3001, { min: 1, max: 65535 }),
     supabaseUrl: supabaseUrl.origin,
-    publishableKey: required(env, 'SUPABASE_PUBLISHABLE_KEY'),
+    production,
+    publishableKey,
     adminOrigin: adminOrigin.origin,
     cookieSecure,
     // Prefixo __Host- exige Secure + Path=/ + sem Domain: só em produção/HTTPS.

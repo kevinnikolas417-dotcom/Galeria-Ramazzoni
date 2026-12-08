@@ -29,6 +29,15 @@ server.keepAliveTimeout = 5_000;
 
 setInterval(() => sessions.sweep(), 60_000).unref();
 
+// Encerramento limpo (deploy/reinício): para de aceitar conexões e deixa terminar as em andamento.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => {
+    log('admin_api_stopping', { signal: sig });
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}
+
 server.listen(config.port, config.host, () => {
-  log('admin_api_started', { host: config.host, port: config.port, cookieSecure: config.cookieSecure });
+  log('admin_api_started', { host: config.host, port: config.port, cookieSecure: config.cookieSecure, production: config.production });
 });
