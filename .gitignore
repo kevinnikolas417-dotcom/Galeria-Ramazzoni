@@ -32,3 +32,15 @@ Desktop.ini
 playwright-report/
 test-results/
 coverage/
+
+# Segredos e chaves (ADMIN_SECURITY §9)
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+supabase/.temp/
+supabase/.branches/
+
+# Backups locais (contêm dados reais)
+backups/

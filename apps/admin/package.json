@@ -1,0 +1,12 @@
+{
+  "name": "@ramazzoni/admin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "RAMAZZONI — Painel administrativo (esqueleto da Fase 1; sem autenticação nem dados)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  }
+}

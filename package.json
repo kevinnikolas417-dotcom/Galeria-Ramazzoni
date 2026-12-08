@@ -1,23 +1,34 @@
 {
-  "name": "ramazzoni-the-gallery",
-  "version": "0.1.0",
+  "name": "ramazzoni-the-gallery-monorepo",
+  "version": "0.2.0",
   "private": true,
-  "description": "RAMAZZONI — THE GALLERY: Galeria comercial 3D imersiva em tempo real (MVP)",
+  "description": "RAMAZZONI — THE GALLERY: monorepo (storefront público, admin e API/BFF)",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
   },
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test:unit": "node --test tests/unit/*.test.js"
-  },
-  "dependencies": {
-    "gsap": "3.15.1",
-    "three": "0.187.0"
+    "dev": "node scripts/dev-all.mjs",
+    "dev:storefront": "npm run dev --workspace=@ramazzoni/storefront",
+    "dev:admin": "npm run dev --workspace=@ramazzoni/admin",
+    "dev:api": "npm run dev --workspace=@ramazzoni/admin-api",
+    "build": "npm run build:storefront && npm run build:admin",
+    "build:storefront": "npm run build --workspace=@ramazzoni/storefront",
+    "build:admin": "npm run build --workspace=@ramazzoni/admin",
+    "preview": "npm run preview --workspace=@ramazzoni/storefront",
+    "test": "npm run test:unit --workspace=@ramazzoni/storefront",
+    "test:api": "npm run test --workspace=@ramazzoni/admin-api",
+    "test:db": "supabase test db",
+    "test:all": "npm run test && npm run test:api",
+    "backup": "node scripts/backup.mjs backup",
+    "preflight": "node scripts/preflight.mjs"
   },
   "devDependencies": {
+    "supabase": "3.5.0",
     "vite": "8.4.1"
   }
 }

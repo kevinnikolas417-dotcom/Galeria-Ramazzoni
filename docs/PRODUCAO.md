@@ -1,0 +1,98 @@
+# Preparação de produção e operação assistida — Fase 9
+
+**Estado:** PREPARADO, NÃO PUBLICADO. Nada neste documento foi executado em produção. Cada passo marcado com 🔒 exige **autorização expressa** da pessoa responsável antes de ser feito. Este é um guia e um checklist; as decisões de hospedagem ainda não foram tomadas.
+
+Verificação automática do que dá para checar sem acessar produção: `npm run preflight -- --env-api <arquivo> --env-store <arquivo> --build` (somente leitura; "PULOU" = precisa de uma pessoa).
+
+## 1. Arquitetura de produção
+
+| Peça | O que é | Observações |
+|---|---|---|
+| Loja | arquivos estáticos (`apps/storefront/dist`) | Lê o catálogo publicado do Supabase com a chave **publicável** (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, definidas no build). Sem elas, mostra o catálogo demonstrativo. |
+| Painel | arquivos estáticos (`apps/admin/dist`) em domínio próprio | Ex.: `admin.<domínio>`. Fala só com o BFF no mesmo domínio (`/api`). |
+| BFF | `services/admin-api` (Node ≥ 20.12, testado em Node 26; sem framework) | **UMA instância**: sessões e limite de taxa ficam em memória. Atrás de proxy HTTPS. |
+| Dados | Supabase de **produção**, projeto separado de dev/homologação | Banco, Auth (MFA), Storage (`media-private`, `media-public`). |
+
+Painel e BFF devem ser servidos sob a **mesma origem** (proxy reverso encaminhando `/api` ao BFF): o cookie é `__Host-`, `SameSite=Strict`, e a checagem anti-CSRF compara a origem.
+
+## 2. Variáveis (nunca no git)
+
+**BFF** (`ADMIN_ENV=production` liga travas; o serviço **não sobe** com configuração de desenvolvimento):
+```
+ADMIN_ENV=production
+SUPABASE_URL=https://<projeto>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<chave publicável>   # NUNCA secret/service_role: o BFF recusa
+ADMIN_ORIGIN=https://admin.<dominio>
+ADMIN_TRUST_PROXY=true|false                  # true só atrás de proxy confiável (usa X-Forwarded-For)
+ADMIN_API_HOST=127.0.0.1                      # exposto só pelo proxy
+```
+**Loja** (build): `VITE_SUPABASE_URL=https://<projeto>.supabase.co` · `VITE_SUPABASE_PUBLISHABLE_KEY=<publicável>`.
+
+## 3. Cabeçalhos HTTP (configurar no host/proxy; hoje só a pré-visualização local os define)
+
+| Onde | Cabeçalhos |
+|---|---|
+| Loja e painel | `Strict-Transport-Security: max-age=31536000; includeSubDomains` · `X-Content-Type-Options: nosniff` · `X-Frame-Options: DENY` · `Referrer-Policy: strict-origin-when-cross-origin` · `Permissions-Policy: camera=(), microphone=(), geolocation=()` |
+| Loja — CSP | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://<projeto>.supabase.co; connect-src 'self' https://<projeto>.supabase.co; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` — começar em `Content-Security-Policy-Report-Only`, conferir o console e só então impor. |
+| Painel — CSP | mesma base, sem a origem do Supabase em `img-src`/`connect-src` (o painel só usa `'self'`). |
+| BFF | já envia `no-store`, `nosniff`, `DENY`, CSP `default-src 'none'`. Não habilitar CORS. |
+
+## 4. Supabase de produção (🔒 criação e alterações)
+
+Configurar **na plataforma** (o `supabase/config.toml` é só a referência local; o preflight confere o arquivo, não o projeto remoto):
+- Cadastro público **desligado**; login anônimo desligado; senha mínima 12; confirmação de e-mail; rotação de refresh token; JWT ≤ 1 h; MFA TOTP habilitado.
+- URL do site e URLs de retorno **exatas** (`https://admin.<dominio>`); SMTP próprio autorizado.
+- Aplicar as migrações `supabase/migrations/*` em ordem (`supabase db push` contra o projeto de produção 🔒) e rodar os testes pgTAP **antes**, em homologação.
+- Buckets `media-private` (privado) e `media-public` conferidos após a migração; limites e tipos de arquivo como no local.
+- **Backups gerenciados (PITR) ligados** e cópia periódica do Storage. O `scripts/backup.mjs` é só local/homologação.
+- Logs de Auth e de API habilitados; alertas de erro e de picos de login falho.
+
+## 5. Primeiro administrador (🔒)
+1. No painel do Supabase (Auth → Users) criar o usuário com senha forte, **sem** cadastro público.
+2. Inserir o perfil: `insert into public.user_roles (user_id, role) values ('<uuid>', 'admin');` (SQL Editor, uma única vez; é o único passo fora do painel).
+3. Entrar no painel e ativar o MFA TOTP imediatamente. Guardar códigos de recuperação do app autenticador.
+4. Criar um **segundo administrador** (evita ficar trancado: o painel não deixa um admin se rebaixar, e não há recuperação de MFA automática).
+
+## 6. Sequência de publicação (🔒 cada etapa)
+1. Congelar: tudo commitado; tag de versão; `npm run preflight` sem FALHA.
+2. Homologação completa no **projeto de homologação**: `npm run test:all`, `npm run test:db`, e2e, e `docs/HOMOLOGACAO.md` revisado.
+3. Backup do estado atual de produção (se já houver dados) e anotar a versão em uso (para rollback).
+4. Aplicar migrações → subir o BFF → publicar painel → publicar loja (nessa ordem; a loja nova funciona com o banco novo e, sem as variáveis `VITE_*`, cai no demonstrativo).
+5. Criar o primeiro administrador (seção 5) e conferir login + MFA.
+6. Fumaça (seção 7). Só então cadastrar produtos reais.
+
+## 7. Teste de fumaça pós-publicação
+- `GET https://admin.<dominio>/api/health` → `{"ok":true}`; resposta traz `Cache-Control: no-store`.
+- Login sem MFA **não** abre o painel; com MFA abre. Usuário editor **não** vê preço/publicar/usuários.
+- Criar produto de teste → foto → aprovar → publicar → aparece na loja **sem rebuild** → arquivar → some. Remover o produto de teste depois.
+- Console do navegador sem erro de CSP; fotos publicadas carregam do Storage; originais (`media-private`) retornam 4xx para anônimo.
+
+## 8. Rollback
+| Situação | Ação |
+|---|---|
+| Loja/painel com defeito | Republicar o build anterior (manter as duas últimas versões). Dados não são afetados. |
+| BFF com defeito | Voltar a versão anterior; sessões em memória caem e todos precisam entrar de novo (esperado). |
+| Produto errado na vitrine | Painel → **Arquivar** (tira da loja na hora) ou publicar a revisão anterior. |
+| Migração ruim | Migrações **não** têm "down": corrigir com nova migração compatível; em desastre, restaurar o backup (PITR) escolhido 🔒 — decisão humana, não automática. |
+| Credencial suspeita | Bloquear o usuário no painel (Usuários), revogar sessões reiniciando o BFF, trocar a senha/MFA na plataforma. |
+
+## 9. Operação assistida (primeiras semanas)
+- Responsável nomeado por turno; janela combinada para publicar (não em horário de pico).
+- Todo preço, estoque e publicação por **administrador**; editor só prepara.
+- Revisar a **Auditoria** diariamente (ações inesperadas, tentativas negadas) e os logs do BFF (login falho, 429, 5xx).
+- Preço/estoque/disponibilidade só chegam à loja ao **republicar** o produto: incluir no procedimento.
+- Medir: tempo de carregamento da loja em celular real, erros de CSP, falhas de upload, tamanho do Storage.
+
+## 10. Limites conhecidos (aceitar ou resolver antes)
+Uma instância do BFF; sem recuperação de senha/MFA (apoio manual pela plataforma); sem criação de contas no painel; sem exclusão/substituição de foto (envia nova e despublica a antiga); original da foto guarda EXIF (só privado); pagamento/frete/trocas não vêm da vitrine pública; sem revisão de segurança independente; restauração de produção **não** ensaiada; FPS da galeria 3D em celular não medido.
+
+## 11. Checklist de aprovação (preencher por pessoa)
+- [ ] Hospedagem escolhida (loja, painel, BFF) e domínio/HTTPS prontos
+- [ ] Projeto Supabase de produção criado e configurado (seção 4)
+- [ ] Backups gerenciados ligados e **restauração ensaiada**
+- [ ] Cabeçalhos da seção 3 aplicados; CSP em Report-Only sem violações
+- [ ] Primeiro e segundo administradores criados com MFA
+- [ ] Dados comerciais aprovados pela Ramazzoni (preços reais; decisão sobre preço nulo; pagamento/frete/trocas)
+- [ ] `npm run preflight` sem FALHA; `docs/HOMOLOGACAO.md` revisado
+- [ ] Plano de rollback lido pelo responsável; responsável de plantão definido
+- [ ] **Autorização expressa para publicar** — nome, data: __________

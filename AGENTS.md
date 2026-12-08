@@ -5,12 +5,13 @@ Este documento define as diretrizes obrigatórias e permanentes para todos os ag
 - [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md) — Arquitetura, tecnologias, segurança, responsividade e homologação.
 - [`docs/GUIA_FOTOGRAFICO.md`](./docs/GUIA_FOTOGRAFICO.md) — Direção fotográfica `3:4`, fidelidade ao produto, derivados e entrega de imagens.
 - [`docs/PRODUCT_EXPERIENCE.md`](./docs/PRODUCT_EXPERIENCE.md) — Módulo comercial editorial integrado (`RAMAZZONI — PRODUCT EXPERIENCE`).
+- [`docs/ADMIN_SECURITY.md`](./docs/ADMIN_SECURITY.md) — Painel administrativo, backend (Supabase + BFF) e roteiro de implementação por fases.
 
 ---
 
 ## 1. Autoridade e Governança
 
-1. **Leitura obrigatória:** Ler [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md), [`docs/GUIA_FOTOGRAFICO.md`](./docs/GUIA_FOTOGRAFICO.md) e [`docs/PRODUCT_EXPERIENCE.md`](./docs/PRODUCT_EXPERIENCE.md) antes de propor ou alterar qualquer código, apresentando o plano e os arquivos afetados quando houver mudança estrutural.
+1. **Leitura obrigatória:** Ler [`docs/ESPECIFICACAO.md`](./docs/ESPECIFICACAO.md), [`docs/GUIA_FOTOGRAFICO.md`](./docs/GUIA_FOTOGRAFICO.md), [`docs/PRODUCT_EXPERIENCE.md`](./docs/PRODUCT_EXPERIENCE.md) e [`docs/ADMIN_SECURITY.md`](./docs/ADMIN_SECURITY.md) antes de propor ou alterar qualquer código, apresentando o plano e os arquivos afetados quando houver mudança estrutural.
 2. **Imutabilidade sem autorização:** Não alterar tecnologias, arquitetura de pastas/módulos, requisitos funcionais, decisões visuais ou configurações de segurança sem autorização expressa do responsável pelo projeto.
 3. **Proibição de deploy não autorizado:** Nunca publicar o site, acionar serviços externos de hospedagem ou disponibilizar URLs públicas sem aprovação expressa. Publicar exclusivamente o conteúdo gerado em `dist/` quando autorizado.
 4. **Escopo restrito ao diretório:** Trabalhar apenas dentro do workspace do projeto. Não acessar credenciais externas, ERPs, arquivos pessoais fora do projeto ou ambientes de produção.
@@ -88,3 +89,12 @@ Este documento define as diretrizes obrigatórias e permanentes para todos os ag
 
 - **Proibido declarar etapa concluída sem teste real no navegador:** Toda entrega de fase exige execução real da aplicação no navegador, inspeção visual e funcional em viewports mobile e desktop, verificação de console sem erros e registro objetivo dos resultados, métricas e limitações em [`docs/TESTES.md`](./docs/TESTES.md).
 - **Validação contínua:** Verificar ausência de quebra da camada comercial com WebGL desativado, integridade do `localStorage` sob dados inválidos, navegação por teclado/toque e reprodutibilidade de `npm run build` + `npm run preview`.
+
+---
+
+## 8. Evolução Admin & Security (`ADMIN_SECURITY.md`)
+
+- Prevalece sobre o MVP (sem backend/banco) **somente** nos pontos da administração do catálogo, executada em fases (0 a 9), com avanço condicionado aos critérios de cada fase e a aprovação expressa do responsável.
+- Trabalhar na branch `feat/admin-security`; a branch `main` guarda o estado estável de referência.
+- Nunca colocar senhas, e-mails de login, códigos MFA, tokens ou chaves secretas no código, Git, documentação, logs ou prompts. Não contratar serviços, criar contas, acessar produção, aplicar migrações remotas, publicar ou executar `supabase db reset` sem autorização expressa.
+- Não implementar autenticação apenas no frontend; validar permissões e MFA no servidor e no banco.

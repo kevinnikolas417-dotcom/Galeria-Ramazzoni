@@ -1,0 +1,351 @@
+import {
+  HttpError, clearCookie, parseCookies, readJsonBody, safeEqual, send, sessionCookie,
+} from './http.js';
+import { UpstreamError } from './gotrue.js';
+import { SessionStore, randomToken } from './sessions.js';
+import { RateLimiter } from './ratelimit.js';
+import { shortHash } from './log.js';
+import { registerCatalogRoutes } from './catalog.js';
+import { registerOperationsRoutes } from './operations.js';
+import { registerPublicationRoutes } from './publication.js';
+import { registerMediaRoutes } from './media.js';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const EMAIL_MAX = 254;
+const PASSWORD_MAX = 256;
+const CODE_RE = /^\d{6}$/;
+
+function clientIp(req, config) {
+  if (config.trustProxy) {
+    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+    if (fwd) return fwd;
+  }
+  return req.socket?.remoteAddress ?? 'unknown';
+}
+
+// Defesa CSRF em camadas: Origin/Referer exato + Sec-Fetch-Site + Content-Type JSON (bloqueia form POST)
+// + token sincronizado por sessão (rotas autenticadas) + cookie SameSite=Strict.
+function originAllowed(req, config) {
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin') return false;
+  const origin = req.headers.origin;
+  if (origin) return origin === config.adminOrigin;
+  const referer = req.headers.referer;
+  if (referer) {
+    try {
+      return new URL(referer).origin === config.adminOrigin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function createApp({ config, gotrue, log, now = Date.now, sessions, limiter }) {
+  const store = sessions ?? new SessionStore({ idleMs: config.idleMs, maxMs: config.maxMs, now });
+  const rl = limiter ?? new RateLimiter({ now });
+
+  const ok = (status, body, extra) => ({ status, body, headers: extra });
+
+  function getSession(req) {
+    const id = parseCookies(req.headers.cookie)[config.cookieName];
+    const session = id ? store.get(id) : null;
+    return session ? { id, session } : { id: null, session: null };
+  }
+
+  function cookieFor(id) {
+    return sessionCookie(config, id, config.maxMs);
+  }
+
+  function requireCsrf(req, session) {
+    if (!safeEqual(String(req.headers['x-csrf-token'] ?? ''), session.csrf)) throw new HttpError(403, 'csrf_failed');
+  }
+
+  function upstreamToHttp(e) {
+    if (e instanceof UpstreamError) {
+      if (e.status === 429) return new HttpError(429, 'rate_limited');
+      return new HttpError(502, 'upstream_unavailable');
+    }
+    return e;
+  }
+
+  // Renova o access token pouco antes de expirar; a rotação do refresh token é gravada na sessão.
+  async function ensureFresh(id, session) {
+    if (session.expiresAt - now() > config.refreshSkewMs) return;
+    session.refreshing ??= (async () => {
+      try {
+        const t = await gotrue.refresh(session.refreshToken);
+        if (t.userId !== session.userId) throw new UpstreamError(401, 'user_mismatch');
+        session.accessToken = t.accessToken;
+        session.refreshToken = t.refreshToken;
+        session.expiresAt = t.expiresAt;
+        session.aal = t.aal;
+      } finally {
+        session.refreshing = null;
+      }
+    })();
+    try {
+      await session.refreshing;
+    } catch {
+      store.destroy(id);
+      log('session_refresh_failed', { uid: shortHash(session.userId) });
+      throw new HttpError(401, 'session_expired');
+    }
+  }
+
+  async function requireStaff(id, session, res) {
+    await ensureFresh(id, session);
+    if (session.aal !== 'aal2') throw new HttpError(403, 'mfa_required');
+    let profile;
+    try {
+      profile = await gotrue.getOwnProfile(session.accessToken, session.userId);
+    } catch (e) {
+      throw upstreamToHttp(e);
+    }
+    // Perfil ausente/bloqueado: efeito imediato, mesmo com JWT ainda válido.
+    if (!profile || !profile.active) {
+      store.destroy(id);
+      res.setHeader('Set-Cookie', clearCookie(config));
+      log('access_denied_inactive_profile', { uid: shortHash(session.userId) });
+      throw new HttpError(403, 'forbidden');
+    }
+    return profile;
+  }
+
+  // ------------------------------------------------------------------ rotas
+  const routes = new Map();
+  const patternRoutes = [];
+  const route = (method, path, def) => {
+    if (path.includes(':')) {
+      const names = [];
+      const re = new RegExp(`^${path.replace(/:([A-Za-z]+)/g, (_, n) => { names.push(n); return '([^/]+)'; })}$`);
+      patternRoutes.push({ method, path, re, names, def });
+    } else {
+      routes.set(`${method} ${path}`, def);
+    }
+  };
+  const matchRoute = (method, path) => {
+    const exact = routes.get(`${method} ${path}`);
+    if (exact) return { def: exact, params: {} };
+    for (const r of patternRoutes) {
+      if (r.method !== method) continue;
+      const m = r.re.exec(path);
+      if (m) return { def: r.def, params: Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])])) };
+    }
+    return null;
+  };
+  const pathKnown = (path) => [...routes.keys()].some((k) => k.endsWith(` ${path}`)) || patternRoutes.some((r) => r.re.test(path));
+
+  route('GET', '/api/health', { auth: 'none', handler: async () => ok(200, { ok: true }) });
+
+  route('GET', '/api/auth/session', {
+    auth: 'none',
+    handler: async ({ req }) => {
+      const { session } = getSession(req);
+      if (!session) return ok(200, { authenticated: false });
+      const stage = session.aal === 'aal2' ? 'active' : session.verifiedFactorId ? 'mfa_challenge' : 'mfa_enroll';
+      return ok(200, { authenticated: true, stage, aal: session.aal, csrfToken: session.csrf });
+    },
+  });
+
+  route('POST', '/api/auth/login', {
+    auth: 'none',
+    body: true,
+    handler: async ({ req, body }) => {
+      const email = typeof body.email === 'string' ? body.email.trim() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!email || email.length > EMAIL_MAX || !email.includes('@') || !password || password.length > PASSWORD_MAX) {
+        throw new HttpError(400, 'invalid_request');
+      }
+      const ip = clientIp(req, config);
+      const acct = shortHash(email.toLowerCase());
+      const { windowMs, loginPerIp, loginPerAccount } = config.limits;
+      const byIp = rl.hit(`login:ip:${ip}`, loginPerIp, windowMs);
+      const byAcct = rl.hit(`login:acct:${acct}`, loginPerAccount, windowMs);
+      if (!byIp.ok || !byAcct.ok) {
+        log('login_rate_limited', { ip: shortHash(ip), acct });
+        throw Object.assign(new HttpError(429, 'rate_limited'), { retryAfterSec: Math.max(byIp.retryAfterSec ?? 0, byAcct.retryAfterSec ?? 0) });
+      }
+
+      let tokens;
+      try {
+        tokens = await gotrue.signInWithPassword(email, password);
+      } catch (e) {
+        if (e instanceof UpstreamError && [400, 401, 422].includes(e.status)) {
+          log('login_failed', { ip: shortHash(ip), acct });
+          throw new HttpError(401, 'invalid_credentials'); // mesma resposta para conta inexistente
+        }
+        throw upstreamToHttp(e);
+      }
+
+      // Conta Auth sem perfil ativo não entra (nem para cadastrar MFA). Resposta idêntica à de senha errada.
+      let profile = null;
+      try {
+        profile = await gotrue.getOwnProfile(tokens.accessToken, tokens.userId);
+      } catch (e) {
+        await gotrue.logout(tokens.accessToken).catch(() => {});
+        throw upstreamToHttp(e);
+      }
+      if (!profile || !profile.active) {
+        await gotrue.logout(tokens.accessToken).catch(() => {});
+        log('login_denied_no_active_profile', { ip: shortHash(ip), acct });
+        throw new HttpError(401, 'invalid_credentials');
+      }
+
+      const previous = getSession(req);
+      if (previous.id) store.destroy(previous.id);
+
+      const verified = tokens.factors.find((f) => f.factor_type === 'totp' && f.status === 'verified');
+      const csrf = randomToken(32);
+      const id = store.create({
+        userId: tokens.userId,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: tokens.expiresAt,
+        aal: tokens.aal,
+        verifiedFactorId: verified?.id ?? null,
+        enrollFactorId: null,
+        csrf,
+      });
+      log('login_password_ok', { uid: shortHash(tokens.userId), ip: shortHash(ip) });
+      return ok(200, { stage: verified ? 'mfa_challenge' : 'mfa_enroll', csrfToken: csrf }, { 'Set-Cookie': cookieFor(id) });
+    },
+  });
+
+  route('POST', '/api/auth/mfa/enroll', {
+    auth: 'session',
+    csrf: true,
+    body: true,
+    handler: async ({ session }) => {
+      if (session.verifiedFactorId || session.aal === 'aal2') throw new HttpError(409, 'factor_already_enrolled');
+      let enrolled;
+      try {
+        enrolled = await gotrue.enrollTotp(session.accessToken, `rmz-${Date.now().toString(36)}-${randomToken(3)}`);
+      } catch (e) {
+        throw upstreamToHttp(e);
+      }
+      session.enrollFactorId = enrolled.factorId;
+      log('mfa_enroll_started', { uid: shortHash(session.userId) });
+      return ok(200, { qrCode: enrolled.qrCode, secret: enrolled.secret, uri: enrolled.uri });
+    },
+  });
+
+  route('POST', '/api/auth/mfa/verify', {
+    auth: 'session',
+    csrf: true,
+    body: true,
+    handler: async ({ id, session, body }) => {
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!CODE_RE.test(code)) throw new HttpError(400, 'invalid_request');
+      const factorId = session.verifiedFactorId ?? session.enrollFactorId;
+      if (!factorId) throw new HttpError(409, 'no_factor');
+
+      const { windowMs, mfaPerSession, mfaPerUser } = config.limits;
+      const bySession = rl.hit(`mfa:sid:${id}`, mfaPerSession, windowMs);
+      const byUser = rl.hit(`mfa:uid:${session.userId}`, mfaPerUser, windowMs);
+      if (!bySession.ok || !byUser.ok) {
+        log('mfa_rate_limited', { uid: shortHash(session.userId) });
+        throw Object.assign(new HttpError(429, 'rate_limited'), { retryAfterSec: Math.max(bySession.retryAfterSec ?? 0, byUser.retryAfterSec ?? 0) });
+      }
+
+      let tokens;
+      try {
+        const challengeId = await gotrue.challenge(session.accessToken, factorId);
+        tokens = await gotrue.verify(session.accessToken, factorId, challengeId, code);
+      } catch (e) {
+        if (e instanceof UpstreamError && [400, 401, 422].includes(e.status)) {
+          log('mfa_failed', { uid: shortHash(session.userId) });
+          throw new HttpError(401, 'invalid_code');
+        }
+        throw upstreamToHttp(e);
+      }
+      if (tokens.userId !== session.userId || tokens.aal !== 'aal2') {
+        store.destroy(id);
+        throw new HttpError(502, 'upstream_unavailable');
+      }
+
+      session.accessToken = tokens.accessToken;
+      session.refreshToken = tokens.refreshToken;
+      session.expiresAt = tokens.expiresAt;
+      session.aal = 'aal2';
+      session.verifiedFactorId = factorId;
+      session.enrollFactorId = null;
+      session.csrf = randomToken(32);
+      const newId = store.rotate(id); // novo identificador após o MFA (anti-fixação)
+      rl.reset(`mfa:sid:${id}`);
+      log('mfa_ok', { uid: shortHash(session.userId) });
+      return ok(200, { stage: 'active', aal: 'aal2', csrfToken: session.csrf }, { 'Set-Cookie': cookieFor(newId) });
+    },
+  });
+
+  route('POST', '/api/auth/logout', {
+    auth: 'none',
+    handler: async ({ req, res }) => {
+      const { id, session } = getSession(req);
+      if (session) {
+        requireCsrf(req, session);
+        await gotrue.logout(session.accessToken).catch(() => {});
+        store.destroy(id);
+        log('logout', { uid: shortHash(session.userId) });
+      }
+      res.setHeader('Set-Cookie', clearCookie(config));
+      return ok(204, undefined);
+    },
+  });
+
+  // Exemplo de rota protegida: exige sessão + aal2 + perfil ativo (editor/administrador).
+  route('GET', '/api/admin/me', {
+    auth: 'staff',
+    handler: async ({ session, profile }) => ok(200, { userId: session.userId, role: profile.role }),
+  });
+
+  registerCatalogRoutes({ route, gotrue, ok, log });
+  registerMediaRoutes({ route, gotrue, ok, log, rl, config });
+  registerPublicationRoutes({ route, gotrue, ok, log, rl, config });
+  registerOperationsRoutes({ route, gotrue, ok, log });
+
+  // ------------------------------------------------------------------ despacho
+  return async function handle(req, res) {
+    try {
+      const path = new URL(req.url ?? '/', 'http://x').pathname;
+      const method = req.method ?? 'GET';
+      const matched = matchRoute(method, path);
+      if (!matched) {
+        const known = pathKnown(path);
+        throw new HttpError(known ? 405 : 404, known ? 'method_not_allowed' : 'not_found');
+      }
+      const { def, params } = matched;
+
+      if (!SAFE_METHODS.has(method) && !originAllowed(req, config)) throw new HttpError(403, 'origin_not_allowed');
+      const body = def.body ? await readJsonBody(req) : undefined;
+
+      let id = null;
+      let session = null;
+      let profile = null;
+      if (def.auth === 'session' || def.auth === 'staff') {
+        ({ id, session } = getSession(req));
+        if (!session) throw new HttpError(401, 'unauthenticated');
+        if (def.csrf !== false && !SAFE_METHODS.has(method)) requireCsrf(req, session);
+        if (def.auth === 'staff') {
+          profile = await requireStaff(id, session, res);
+          if (def.role === 'admin' && profile.role !== 'admin') {
+            log('access_denied_role', { uid: shortHash(session.userId) });
+            throw new HttpError(403, 'forbidden');
+          }
+        } else await ensureFresh(id, session);
+      }
+
+      const out = await def.handler({ req, res, body, id, session, profile, params, query: new URL(req.url ?? '/', 'http://x').searchParams });
+      if (out.handled) return; // resposta binária já enviada pelo handler
+      send(res, out.status, out.body, out.headers);
+    } catch (e) {
+      if (e instanceof HttpError) {
+        const headers = e.retryAfterSec ? { 'Retry-After': String(e.retryAfterSec) } : {};
+        if (!res.headersSent) send(res, e.status, { error: e.code, ...(e.fields ? { fields: e.fields } : {}) }, headers);
+        return;
+      }
+      log('internal_error', { message: String(e?.message ?? e).slice(0, 200) });
+      if (!res.headersSent) send(res, 500, { error: 'internal_error' });
+    }
+  };
+}

@@ -1,0 +1,152 @@
+// Cliente mínimo do Supabase Auth (GoTrue) e da Data API, só com `fetch` (sem dependências).
+// Usa exclusivamente a chave publicável. O token do USUÁRIO é propagado nas chamadas, de modo que
+// RLS e o nível de garantia (aal) continuam valendo no banco.
+
+export class UpstreamError extends Error {
+  constructor(status, code, detail = null, msg = null) {
+    super(`upstream_${status}_${code ?? ''}`);
+    this.status = status; // 0 = falha de rede/timeout
+    this.code = code ?? null;
+    this.msg = msg; // mensagem curta das RPCs (ex.: product_archived); só usada contra lista fixa
+    this.detail = detail; // só PostgREST `details` (códigos de validação das RPCs); nunca devolvido cru ao cliente
+  }
+}
+
+export function decodeJwtClaims(token) {
+  try {
+    const part = String(token).split('.')[1];
+    return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeTokens(body) {
+  const claims = decodeJwtClaims(body?.access_token);
+  if (!claims || typeof claims.sub !== 'string' || typeof body.refresh_token !== 'string') {
+    throw new UpstreamError(502, 'bad_token_response');
+  }
+  const expiresAt = typeof body.expires_at === 'number'
+    ? body.expires_at * 1000
+    : typeof claims.exp === 'number' ? claims.exp * 1000 : 0;
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresAt,
+    userId: claims.sub,
+    aal: claims.aal === 'aal2' ? 'aal2' : 'aal1',
+    factors: Array.isArray(body.user?.factors) ? body.user.factors : [],
+  };
+}
+
+export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, storageTimeoutMs = 30_000, fetchImpl = fetch }) {
+  async function call(path, { method = 'GET', token, body, headers: extra } = {}) {
+    let res;
+    try {
+      res = await fetchImpl(`${supabaseUrl}${path}`, {
+        method,
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${token ?? publishableKey}`,
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...extra,
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new UpstreamError(0, 'network');
+    }
+    let data = null;
+    if (res.status !== 204) {
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+    }
+    if (!res.ok) {
+      const code = data?.error_code ?? data?.code ?? data?.error ?? null;
+      throw new UpstreamError(res.status, typeof code === 'string' ? code : null, typeof data?.details === 'string' ? data.details : null, typeof data?.message === 'string' ? data.message.slice(0, 80) : null);
+    }
+    return data;
+  }
+
+  // Storage com o token do USUÁRIO (políticas de bucket + aal2 valem no banco). Binário, sem upsert.
+  async function storage(path, { method = 'GET', token, body, contentType } = {}) {
+    let res;
+    try {
+      res = await fetchImpl(`${supabaseUrl}/storage/v1/${path}`, {
+        method,
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${token ?? publishableKey}`,
+          ...(contentType ? { 'Content-Type': contentType, 'x-upsert': 'false' } : {}),
+        },
+        body,
+        signal: AbortSignal.timeout(storageTimeoutMs),
+      });
+    } catch {
+      throw new UpstreamError(0, 'network');
+    }
+    if (!res.ok) {
+      let code = null;
+      try { code = (await res.json())?.error ?? null; } catch { /* corpo não-JSON */ }
+      throw new UpstreamError(res.status, typeof code === 'string' ? code : null);
+    }
+    return { buffer: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get('content-type') ?? 'application/octet-stream' };
+  }
+  const objectPath = (p) => p.split('/').map(encodeURIComponent).join('/');
+
+  return {
+    async storageUpload(accessToken, bucket, path, bytes, contentType) {
+      await storage(`object/${bucket}/${objectPath(path)}`, { method: 'POST', token: accessToken, body: bytes, contentType });
+    },
+    // token null = leitura pública (bucket público).
+    async storageDownload(accessToken, bucket, path) {
+      return storage(accessToken ? `object/authenticated/${bucket}/${objectPath(path)}` : `object/public/${bucket}/${objectPath(path)}`, { token: accessToken ?? undefined });
+    },
+    async storageRemove(accessToken, bucket, paths) {
+      await storage(`object/${bucket}`, { method: 'DELETE', token: accessToken, body: JSON.stringify({ prefixes: paths }), contentType: 'application/json' });
+    },
+    async signInWithPassword(email, password) {
+      return normalizeTokens(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
+    },
+    async refresh(refreshToken) {
+      return normalizeTokens(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: refreshToken } }));
+    },
+    async enrollTotp(accessToken, friendlyName) {
+      const d = await call('/auth/v1/factors', { method: 'POST', token: accessToken, body: { factor_type: 'totp', friendly_name: friendlyName } });
+      if (!d?.id || !d?.totp) throw new UpstreamError(502, 'bad_enroll_response');
+      return { factorId: d.id, qrCode: d.totp.qr_code ?? null, secret: d.totp.secret ?? null, uri: d.totp.uri ?? null };
+    },
+    async challenge(accessToken, factorId) {
+      const d = await call(`/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`, { method: 'POST', token: accessToken, body: {} });
+      if (!d?.id) throw new UpstreamError(502, 'bad_challenge_response');
+      return d.id;
+    },
+    async verify(accessToken, factorId, challengeId, code) {
+      return normalizeTokens(await call(`/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, {
+        method: 'POST', token: accessToken, body: { challenge_id: challengeId, code },
+      }));
+    },
+    // Data API (PostgREST) e RPC com o token do USUÁRIO: RLS, GRANT de coluna e aal2 valem no banco.
+    // `rows` pede a representação de volta (insert/update); update sem linha afetada devolve [].
+    async rest(accessToken, method, path, body, { rows = false, upsertOn } = {}) {
+      const prefer = [rows ? 'return=representation' : 'return=minimal', upsertOn ? 'resolution=merge-duplicates' : null].filter(Boolean).join(',');
+      return call(`/rest/v1/${path}`, { method, token: accessToken, body, headers: { Prefer: prefer } });
+    },
+    async rpc(accessToken, name, args) {
+      return call(`/rest/v1/rpc/${name}`, { method: 'POST', token: accessToken, body: args });
+    },
+    async logout(accessToken) {
+      await call('/auth/v1/logout?scope=local', { method: 'POST', token: accessToken, body: {} });
+    },
+    // Perfil do próprio usuário (RLS permite ler apenas a própria linha). null = sem perfil.
+    async getOwnProfile(accessToken, userId) {
+      const rows = await call(`/rest/v1/user_roles?select=role,active&user_id=eq.${encodeURIComponent(userId)}`, { token: accessToken });
+      const row = Array.isArray(rows) ? rows[0] : null;
+      return row && typeof row.role === 'string' ? { role: row.role, active: row.active === true } : null;
+    },
+  };
+}
