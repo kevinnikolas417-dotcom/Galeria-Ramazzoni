@@ -42,18 +42,32 @@ No Windows PowerShell com política de scripts restrita, utilize `npm.cmd`:
 # Instalar dependências exatamente conforme package-lock.json
 npm.cmd ci
 
-# Servidor local de desenvolvimento
+# Servidor da loja (http://127.0.0.1:5173)
+npm.cmd run dev:storefront
+
+# Loja + admin (5174) + API (3001) em paralelo, somente localhost
 npm.cmd run dev
 
-# Executar suíte de testes unitários
-npm.cmd run test:unit
+# Executar suíte de testes unitários (storefront)
+npm.cmd test
 
-# Gerar build estático de produção em dist/
+# Gerar builds (apps/storefront/dist e apps/admin/dist)
 npm.cmd run build
 
-# Validar localmente o build gerado com headers de segurança
+# Validar localmente o build da loja com headers de segurança
 npm.cmd run preview
 ```
+
+---
+
+## Estrutura do monorepo (Fase 1)
+
+- `apps/storefront/` — loja pública (galeria 3D, Product Experience, sacola). Único build publicado ao visitante.
+- `apps/admin/` — esqueleto do painel (porta 5174). Sem autenticação nem dados nesta fase; não faz parte do build público.
+- `services/admin-api/` — esqueleto da API/BFF (porta 3001, apenas `/api/health`).
+- `docs/`, `references/` — documentação e material não publicado, na raiz.
+
+Dependências são instaladas uma única vez na raiz (`npm.cmd ci`), com npm workspaces.
 
 ---
 
@@ -63,6 +77,7 @@ npm.cmd run preview
 - [docs/ESPECIFICACAO.md](./docs/ESPECIFICACAO.md) — Especificação oficial de arquitetura e segurança (v1.0).
 - [docs/GUIA_FOTOGRAFICO.md](./docs/GUIA_FOTOGRAFICO.md) — Guia de direção fotográfica, proporção `3:4` e entrega de imagens (v1.0).
 - [docs/PRODUCT_EXPERIENCE.md](./docs/PRODUCT_EXPERIENCE.md) — Especificação do módulo comercial editorial `Product Experience` (v1.0).
+- [docs/ADMIN_SECURITY.md](./docs/ADMIN_SECURITY.md) — Painel administrativo, backend e roteiro por fases (v1.0).
 - [docs/SECURITY.md](./docs/SECURITY.md) — Modelo de ameaças, CSP, headers HTTP, validação e LGPD.
 - [docs/TESTES.md](./docs/TESTES.md) — Matriz de testes executados, métricas e limitações conhecidas.
 - [docs/DEPLOY.md](./docs/DEPLOY.md) — Procedimento seguro de publicação estática e rollback.

@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.3.0] - 2026-12-08
+
+### Alterado (Fase 1 — Admin & Security)
+- Projeto reorganizado em monorepo com npm workspaces: loja movida para `apps/storefront/` (sem alteração de código; build com hashes idênticos e 10/10 testes unitários).
+- Adicionados esqueletos `apps/admin/` (Vite, porta 5174) e `services/admin-api/` (Node, porta 3001, somente `/api/health`), sem autenticação, dados ou segredos.
+- Scripts raiz: `dev`, `dev:storefront`, `dev:admin`, `dev:api`, `build`, `build:storefront`, `build:admin`, `test`.
+- Verificado: o build da loja não contém referências ao admin.
+
 ## [0.2.1] - 2026-12-08
 
 ### Melhorado

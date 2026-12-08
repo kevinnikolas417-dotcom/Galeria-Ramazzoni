@@ -1,0 +1,17 @@
+{
+  "name": "@ramazzoni/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RAMAZZONI — THE GALLERY: galeria comercial 3D pública (MVP)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:unit": "node --test tests/unit/*.test.js"
+  },
+  "dependencies": {
+    "gsap": "3.15.1",
+    "three": "0.187.0"
+  }
+}
