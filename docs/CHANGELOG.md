@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [0.6.0] - 2026-12-08
+
+### Adicionado (Fase 4 — catálogo: rascunhos, variantes, preço, estoque e medidas)
+- `services/admin-api/src/catalog.js` e `validate.js`: rotas `/api/admin/products` (lista, criar, detalhe, editar), `.../revision` (texto editorial), `.../revisions` (nova revisão a partir da última), `.../size-guide` (medidas), `.../variants` e `/api/admin/variants/:id` (editar), e — somente administrador — `.../price`, `.../availability` e `.../stock`.
+- Editor e administrador usam a Data API com o token do próprio usuário (RLS + GRANT de coluna); preço, disponibilidade e estoque passam por RPC (`require_admin` no banco). O BFF valida por lista branca (campo desconhecido é recusado), formato, tamanho e caracteres de controle, e traduz erros do banco em respostas genéricas.
+- `apps/admin`: lista de produtos, criação, edição do rascunho, variantes e, só para administrador, preço (R$ → centavos sem ponto flutuante), disponibilidade e ajuste de estoque.
+- Testes: 16 novos unitários (total 42) e `tests/e2e-catalog.mjs` com 37 verificações contra o Supabase local, incluindo ataques diretos ao banco com token de editor aal2, aal1 e anônimo.
+- Achado: o embed `product_revisions(...)` no PostgREST é ambíguo (duas chaves estrangeiras entre `products` e `product_revisions`); a lista usa a dica `!product_revisions_product_id_fkey`. O Supabase simulado não revelava isso.
+
 ## [0.5.0] - 2026-12-08
 
 ### Adicionado (Fase 3 — BFF de autenticação)

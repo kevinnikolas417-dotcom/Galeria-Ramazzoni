@@ -26,6 +26,8 @@ export async function startMockUpstream(clock) {
     profiles: new Map(), // userId -> { role, active }
     refreshTokens: new Map(), // refresh -> { userId, aal }
     calls: [],
+    rest: [], // chamadas à Data API/RPC (exceto user_roles)
+    restReply: () => ({ status: 200, data: [] }),
     expiresInSec: 900,
     down: false,
   };
@@ -95,6 +97,12 @@ export async function startMockUpstream(clock) {
       if (wanted !== userId) return json(200, []); // RLS: só a própria linha
       const p = state.profiles.get(wanted);
       return json(200, p ? [p] : []);
+    }
+    if (url.pathname.startsWith('/rest/v1/')) {
+      const entry = { method: req.method, path: url.pathname.replace('/rest/v1/', '') + url.search, body, prefer: req.headers.prefer, sub: userId };
+      state.rest.push(entry);
+      const r = state.restReply(entry);
+      return json(r.status, r.data);
     }
     return json(404, { error: 'not_found' });
   });

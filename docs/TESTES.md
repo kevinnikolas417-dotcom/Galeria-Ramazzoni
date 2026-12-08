@@ -93,3 +93,10 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 - **Ponta a ponta (`tests/e2e-local.mjs`, manual):** 21/21 contra Supabase local com TOTP RFC 6238 real; usuários descartáveis removidos ao final. O primeiro run revelou o login por e-mail desabilitado no config (ver CHANGELOG) — o simulado não pegava isso.
 - **Navegador:** login → enrolamento → código → sessão ativa → recarregar → sair, validado visualmente.
 - **Limitações:** sessões e limitador em memória (instância única); sem recuperação de senha/MFA; sem revisão de segurança independente; só ambiente local.
+
+## Fase 4 — Catálogo (rascunhos, variantes, preço, estoque, medidas) — EXECUTADO LOCALMENTE
+
+- **Unitários (`services/admin-api/tests/catalog.test.js`):** 16 testes, total do serviço 42/42: anônimo/aal1, CSRF nas escritas, mass assignment, validação de formato, papel (editor 403 em preço/estoque sem tocar o banco), RPC com argumentos mapeados, erros do banco sem vazamento, atualização sem linha afetada, estoque visível só ao administrador.
+- **Ponta a ponta (`tests/e2e-catalog.mjs`, manual):** 37/37 contra o Supabase local. Inclui ataques DIRETOS ao banco com o token de um editor aal2 (sem BFF): gravar `price_cents`, `availability`, `status`, `state`, estoque, chamar `set_variant_price`/`adjust_stock`/`publish_revision` — todos negados e nada mudou; aal1 e anônimo não leem nem escrevem; anônimo só lê a projeção pública (vazia).
+- **Navegador:** administrador cria produto, edita, cria variante, define preço (R$ 199,90), tenta baixa maior que o saldo (mensagem correta) e entra +10; editor vê o produto sem controles de preço/estoque; mobile 375 px sem rolagem horizontal.
+- **Limitações:** tabela de medidas só pela API (sem tela); sem exclusão de produto/variante; sem controle otimista de concorrência (`expected_version`); publicação/arquivamento ficam para a Fase 6; `priceCents: null` não pode ser gravado pela RPC atual (decisão de negócio pendente).

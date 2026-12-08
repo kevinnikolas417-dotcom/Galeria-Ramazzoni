@@ -38,7 +38,7 @@ function normalizeTokens(body) {
 }
 
 export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl = fetch }) {
-  async function call(path, { method = 'GET', token, body } = {}) {
+  async function call(path, { method = 'GET', token, body, headers: extra } = {}) {
     let res;
     try {
       res = await fetchImpl(`${supabaseUrl}${path}`, {
@@ -47,6 +47,7 @@ export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl
           apikey: publishableKey,
           Authorization: `Bearer ${token ?? publishableKey}`,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...extra,
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(timeoutMs),
@@ -90,6 +91,15 @@ export function createGoTrue({ supabaseUrl, publishableKey, timeoutMs, fetchImpl
       return normalizeTokens(await call(`/auth/v1/factors/${encodeURIComponent(factorId)}/verify`, {
         method: 'POST', token: accessToken, body: { challenge_id: challengeId, code },
       }));
+    },
+    // Data API (PostgREST) e RPC com o token do USUÁRIO: RLS, GRANT de coluna e aal2 valem no banco.
+    // `rows` pede a representação de volta (insert/update); update sem linha afetada devolve [].
+    async rest(accessToken, method, path, body, { rows = false, upsertOn } = {}) {
+      const prefer = [rows ? 'return=representation' : 'return=minimal', upsertOn ? 'resolution=merge-duplicates' : null].filter(Boolean).join(',');
+      return call(`/rest/v1/${path}`, { method, token: accessToken, body, headers: { Prefer: prefer } });
+    },
+    async rpc(accessToken, name, args) {
+      return call(`/rest/v1/rpc/${name}`, { method: 'POST', token: accessToken, body: args });
     },
     async logout(accessToken) {
       await call('/auth/v1/logout?scope=local', { method: 'POST', token: accessToken, body: {} });

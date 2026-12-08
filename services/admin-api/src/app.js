@@ -5,6 +5,7 @@ import { UpstreamError } from './gotrue.js';
 import { SessionStore, randomToken } from './sessions.js';
 import { RateLimiter } from './ratelimit.js';
 import { shortHash } from './log.js';
+import { registerCatalogRoutes } from './catalog.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const EMAIL_MAX = 254;
@@ -110,7 +111,27 @@ export function createApp({ config, gotrue, log, now = Date.now, sessions, limit
 
   // ------------------------------------------------------------------ rotas
   const routes = new Map();
-  const route = (method, path, def) => routes.set(`${method} ${path}`, def);
+  const patternRoutes = [];
+  const route = (method, path, def) => {
+    if (path.includes(':')) {
+      const names = [];
+      const re = new RegExp(`^${path.replace(/:([A-Za-z]+)/g, (_, n) => { names.push(n); return '([^/]+)'; })}$`);
+      patternRoutes.push({ method, path, re, names, def });
+    } else {
+      routes.set(`${method} ${path}`, def);
+    }
+  };
+  const matchRoute = (method, path) => {
+    const exact = routes.get(`${method} ${path}`);
+    if (exact) return { def: exact, params: {} };
+    for (const r of patternRoutes) {
+      if (r.method !== method) continue;
+      const m = r.re.exec(path);
+      if (m) return { def: r.def, params: Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])])) };
+    }
+    return null;
+  };
+  const pathKnown = (path) => [...routes.keys()].some((k) => k.endsWith(` ${path}`)) || patternRoutes.some((r) => r.re.test(path));
 
   route('GET', '/api/health', { auth: 'none', handler: async () => ok(200, { ok: true }) });
 
@@ -275,16 +296,19 @@ export function createApp({ config, gotrue, log, now = Date.now, sessions, limit
     handler: async ({ session, profile }) => ok(200, { userId: session.userId, role: profile.role }),
   });
 
+  registerCatalogRoutes({ route, gotrue, ok, log });
+
   // ------------------------------------------------------------------ despacho
   return async function handle(req, res) {
     try {
       const path = new URL(req.url ?? '/', 'http://x').pathname;
       const method = req.method ?? 'GET';
-      const def = routes.get(`${method} ${path}`);
-      if (!def) {
-        const known = [...routes.keys()].some((k) => k.endsWith(` ${path}`));
+      const matched = matchRoute(method, path);
+      if (!matched) {
+        const known = pathKnown(path);
         throw new HttpError(known ? 405 : 404, known ? 'method_not_allowed' : 'not_found');
       }
+      const { def, params } = matched;
 
       if (!SAFE_METHODS.has(method) && !originAllowed(req, config)) throw new HttpError(403, 'origin_not_allowed');
       const body = def.body ? await readJsonBody(req) : undefined;
@@ -295,17 +319,22 @@ export function createApp({ config, gotrue, log, now = Date.now, sessions, limit
       if (def.auth === 'session' || def.auth === 'staff') {
         ({ id, session } = getSession(req));
         if (!session) throw new HttpError(401, 'unauthenticated');
-        if (def.csrf && !SAFE_METHODS.has(method)) requireCsrf(req, session);
-        if (def.auth === 'staff') profile = await requireStaff(id, session, res);
-        else await ensureFresh(id, session);
+        if (def.csrf !== false && !SAFE_METHODS.has(method)) requireCsrf(req, session);
+        if (def.auth === 'staff') {
+          profile = await requireStaff(id, session, res);
+          if (def.role === 'admin' && profile.role !== 'admin') {
+            log('access_denied_role', { uid: shortHash(session.userId) });
+            throw new HttpError(403, 'forbidden');
+          }
+        } else await ensureFresh(id, session);
       }
 
-      const out = await def.handler({ req, res, body, id, session, profile });
+      const out = await def.handler({ req, res, body, id, session, profile, params, query: new URL(req.url ?? '/', 'http://x').searchParams });
       send(res, out.status, out.body, out.headers);
     } catch (e) {
       if (e instanceof HttpError) {
         const headers = e.retryAfterSec ? { 'Retry-After': String(e.retryAfterSec) } : {};
-        if (!res.headersSent) send(res, e.status, { error: e.code }, headers);
+        if (!res.headersSent) send(res, e.status, { error: e.code, ...(e.fields ? { fields: e.fields } : {}) }, headers);
         return;
       }
       log('internal_error', { message: String(e?.message ?? e).slice(0, 200) });

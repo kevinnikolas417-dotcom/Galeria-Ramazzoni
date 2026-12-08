@@ -7,9 +7,10 @@
 //   $env:DOCKER_BIN = 'docker'; node tests/e2e-local.mjs
 // As chaves são do stack LOCAL e vêm do ambiente; nada é gravado em arquivo.
 
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { startApp } from './helpers.js';
+import { totp } from './totp.js';
 
 const URL_ = process.env.E2E_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const SECRET = process.env.E2E_SECRET_KEY;
@@ -25,22 +26,6 @@ function check(name, cond, extra = '') {
   console.log(`${cond ? 'OK  ' : 'FALHA'} ${name}${cond ? '' : `  ${extra}`}`);
 }
 
-function base32(s) {
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = '';
-  for (const ch of s.replace(/=+$/, '').toUpperCase()) bits += A.indexOf(ch).toString(2).padStart(5, '0');
-  const out = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
-  return Buffer.from(out);
-}
-function totp(secret, t = Date.now()) {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(t / 30_000)));
-  const h = createHmac('sha1', base32(secret)).update(counter).digest();
-  const o = h[19] & 0xf;
-  const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
-  return String(n % 1_000_000).padStart(6, '0');
-}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function admin(path, method = 'GET', body) {

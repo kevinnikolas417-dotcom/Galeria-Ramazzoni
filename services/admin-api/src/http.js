@@ -13,10 +13,11 @@ export const SECURITY_HEADERS = Object.freeze({
 export const MAX_BODY_BYTES = 8 * 1024;
 
 export class HttpError extends Error {
-  constructor(status, code) {
+  constructor(status, code, fields) {
     super(code);
     this.status = status;
     this.code = code;
+    this.fields = fields; // nomes de campos inválidos (nunca valores)
   }
 }
 
