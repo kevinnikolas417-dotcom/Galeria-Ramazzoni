@@ -7,6 +7,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 ### Adicionado (Fase 2 — Admin & Security)
 - `supabase/`: `config.toml`, 5 migrações (schema, helpers de acesso, RLS/grants, RPCs, Storage), `seed.sql` fictício e testes pgTAP.
 - Validado localmente (Supabase CLI 3.5.0): migrações aplicam e 49/49 testes pgTAP passam. Três bugs achados na execução e corrigidos (migrações 0006 e 0007, `[local_smtp]` no config). Ver `supabase/README.md`.
+- Testes ampliados para 129 asserções (fluxo de revisão, republicação, galeria, usuários, configurações, Storage, auditoria).
 - `supabase` 3.5.0 adicionado como devDependency fixada na raiz.
 
 ## [0.3.0] - 2026-12-08

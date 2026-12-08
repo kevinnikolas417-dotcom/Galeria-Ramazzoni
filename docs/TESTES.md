@@ -78,10 +78,11 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 ## Fase 2 — Banco, RLS e Storage (Supabase) — EXECUTADO LOCALMENTE
 
 - **Ambiente:** Windows 11 Home, Docker Desktop 4.102.0 (WSL 2), Supabase CLI 3.5.0, Postgres 17 local, 08/12/2026.
-- **Resultado:** 7 migrações + seed aplicados; `supabase test db`: **49/49 asserções passaram**
-  (`supabase/tests/access_control.test.sql`).
+- **Resultado:** 7 migrações + seed aplicados; `supabase test db`: **129/129 asserções passaram**
+  (`access_control.test.sql`: 49; `workflow_and_settings.test.sql`: 80).
 - **Bugs reais encontrados ao executar:** `[inbucket]` obsoleto no config; regex `{3,300}` inválida; `array || literal` em
   `publish_problems`. Corrigidos por migrações 0006/0007 (a 0001 e a 0004 já estavam aplicadas).
-- **Limitações:** apenas ambiente local com dados fictícios; sem testes de Storage, `site_settings`, `payment_settings`,
-  fluxo de revisão e concorrência; sem teste via API REST/BFF; sem homologação remota nem revisão de segurança independente.
+- **Cobertura adicionada:** fluxo de revisão, publicação/republicação (snapshot), galeria, revogação imediata de usuário, configurações, pagamento, Storage, auditoria, estoque e arquivamento.
+- **Sanidade dos testes:** duas mutações manuais de permissão foram reprovadas pela suíte e revertidas.
+- **Limitações:** apenas ambiente local com dados fictícios; sem concorrência (`expected_version`); sem teste via API REST/BFF; sem homologação remota nem revisão de segurança independente.
 - **Critério de avanço (ADMIN_SECURITY §13, Fase 2):** testes SQL de acesso passando — atendido para a cobertura atual.

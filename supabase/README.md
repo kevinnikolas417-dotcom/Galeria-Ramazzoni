@@ -1,7 +1,7 @@
 # supabase/ — banco, RLS e Storage (Fase 2)
 
 > **STATUS: VALIDADO LOCALMENTE em 08/12/2026** (Supabase CLI 3.5.0, Docker Desktop 4.102): `supabase start`
-> aplicou as 7 migrações e o seed, e `supabase test db` passou **49/49**. A validação cobre apenas o ambiente
+> aplicou as 7 migrações e o seed, e `supabase test db` passou **129/129** (2 arquivos). A validação cobre apenas o ambiente
 > LOCAL com dados fictícios; não houve teste em homologação, nem com a API/BFF reais, nem revisão de segurança.
 > Pendências da Fase 2 estão no fim deste arquivo.
 
@@ -18,7 +18,8 @@
 | `migrations/…0006_fix_path_regex.sql` | Correção: regex `{3,300}` inválida (limite do Postgres é 255) |
 | `migrations/…0007_fix_publish_problems.sql` | Correção: `text[] \|\| 'literal'` falhava; usa `array_append` |
 | `seed.sql` | Dados fictícios de desenvolvimento (sem usuários, sem preços) |
-| `tests/access_control.test.sql` | Testes pgTAP (49 asserções) de anônimo, editor, bloqueado, aal1 e admin |
+| `tests/access_control.test.sql` | pgTAP (49): anônimo, sem perfil, bloqueado, aal1, editor e admin |
+| `tests/workflow_and_settings.test.sql` | pgTAP (80): revisão, publicação/republicação, galeria, usuários, configurações, Storage, auditoria, estoque |
 
 ## Decisões de modelagem (para revisão)
 
@@ -64,10 +65,15 @@ Não copie a saída de `npx supabase status` (contém chaves locais) para prompt
 2. Regex de `object_key`/`public_path` com `{3,300}` (limite 255) quebrava todo INSERT de mídia.
 3. `publish_problems` falhava com `22P02` ao acumular erros em `text[]`.
 
+## Verificação de que os testes pegam falhas (mutação manual, 08/12/2026)
+
+Concedi temporariamente `UPDATE (price_cents)` ao `authenticated` e `SELECT` ao `anon` em `products`: os testes
+reprovaram exatamente os casos esperados ("editor não altera preço", "anon não lê products"). Depois revertido; suíte volta a passar.
+
 ## Pendências da Fase 2
 
-- Cobertura de testes ainda estreita: faltam casos de `return_revision_to_draft`, `submit_revision_for_review`,
-  Storage (políticas de `storage.objects`), `site_settings`/`payment_settings` e tentativa de forjar `user_roles`.
 - Concorrência otimista (`expected_version`) nas RPCs.
 - Decisão comercial: exigir preço para publicar (ver acima).
+- Testes via API REST/BFF reais (só SQL até aqui) e revisão de segurança independente.
+- Storage: o gatilho do próprio Storage bloqueia DELETE direto por SQL; o teste apenas confirma que não criamos política de UPDATE/DELETE.
 - Aviso do CLI: o novo "stack experimental" (`config.jsonc`) existe; **não** foi adotado (exige sua aprovação).
