@@ -75,9 +75,13 @@ Derivados gerados localmente em sRGB com remoção completa de metadados EXIF/GP
 2. **Estações `02`, `03` e `04` e Ficha Comercial:** Permanecem sinalizadas com indicação explícita de fotografia oficial pendente e valores/medidas demonstrativos até o envio das fotos `3:4` e tabela oficial da empresa.
 3. **Validação em Aparelhos Físicos:** Executar rodada final em smartphones físicos iOS (Safari) e Android (Chrome) antes da abertura pública.
 
-## Fase 2 — Banco, RLS e Storage (Supabase) — NÃO EXECUTADO
+## Fase 2 — Banco, RLS e Storage (Supabase) — EXECUTADO LOCALMENTE
 
-- **Situação:** Docker Desktop e WSL 2 ausentes na máquina de desenvolvimento em 08/12/2026; `supabase start` e `supabase test db` não foram executados.
-- **Verificado:** somente a sintaxe das migrações, do seed e dos testes (parser do PostgreSQL), incluindo os corpos PL/pgSQL.
-- **Não verificado:** aplicação das migrações, comportamento de RLS/grants, RPCs, Storage e as 49 asserções de `supabase/tests/access_control.test.sql`.
-- **Critério de avanço (ADMIN_SECURITY §13, Fase 2):** testes SQL de acesso passando. Pendente.
+- **Ambiente:** Windows 11 Home, Docker Desktop 4.102.0 (WSL 2), Supabase CLI 3.5.0, Postgres 17 local, 08/12/2026.
+- **Resultado:** 7 migrações + seed aplicados; `supabase test db`: **49/49 asserções passaram**
+  (`supabase/tests/access_control.test.sql`).
+- **Bugs reais encontrados ao executar:** `[inbucket]` obsoleto no config; regex `{3,300}` inválida; `array || literal` em
+  `publish_problems`. Corrigidos por migrações 0006/0007 (a 0001 e a 0004 já estavam aplicadas).
+- **Limitações:** apenas ambiente local com dados fictícios; sem testes de Storage, `site_settings`, `payment_settings`,
+  fluxo de revisão e concorrência; sem teste via API REST/BFF; sem homologação remota nem revisão de segurança independente.
+- **Critério de avanço (ADMIN_SECURITY §13, Fase 2):** testes SQL de acesso passando — atendido para a cobertura atual.
